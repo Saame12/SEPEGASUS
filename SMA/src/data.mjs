@@ -2,29 +2,22 @@ export function createLive(url) {
   let token;
   async function request(path, method='GET', body) {
     let response;
-    const controller=new AbortController();
-    const timer=setTimeout(()=>controller.abort(),15000);
     try {
-      response = await fetch(url+path,{method,signal:controller.signal,headers:{...(token?{Authorization:'Bearer '+token}:{}),
+      response = await fetch(url+path,{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),
         ...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
-      const data=await response.json();
-      if (!response.ok) throw Object.assign(Error(data.error || 'Không thể xử lý yêu cầu.'),{status:response.status});
-      return data;
-    } catch(error) {
-      if(error.status)throw error;
-      throw Error(path==='/orders'?'Chưa xác định được kết quả tạo đơn. Tải lại danh sách đơn trước khi thử lại.':'Không kết nối được máy chủ SMA. Kiểm tra địa chỉ và mạng Wi-Fi.');
-    } finally {clearTimeout(timer);}
+    } catch { throw Error('Không kết nối được máy chủ SMA. Kiểm tra địa chỉ và mạng Wi-Fi.'); }
+    const data = await response.json();
+    if (!response.ok) throw Object.assign(Error(data.error || 'Không thể xử lý yêu cầu.'),{status:response.status});
+    return data;
   }
   return {
     async login(email,password) { const result = await request('/login','POST',{email,password}); token = result.token; },
     async logout() { try { await request('/logout','POST'); } finally { token = undefined; } },
     async load() { return request('/workspace'); },
-    async quote({cart,form,promoCode}) {
-      return request('/quote','POST',{...form,promo_code:promoCode,items:Object.entries(cart).map(([id,quantity])=>({product_id:Number(id),quantity}))});
-    },
-    async submit({cart,form,promoCode,expectedTotal}) {
+    async quote({cart,form,promoCode}) {return request('/quote','POST',{...form,promo_code:promoCode,items:Object.entries(cart).map(([id,quantity])=>({product_id:Number(id),quantity}))});},
+    async submit({cart,form,promoCode}) {
       const {simulation,...values} = form;
-      return request('/orders','POST',{...values,promo_code:promoCode,expected_total:expectedTotal,
+      return request('/orders','POST',{...values,promo_code:promoCode,
         items:Object.entries(cart).map(([id,quantity])=>({product_id:Number(id),quantity})),simulation});
     }
   };

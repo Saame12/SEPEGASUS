@@ -39,7 +39,6 @@ export function createBridge(base) {
 
   async function handle(req) {
     const {method,url} = req;
-    if(method==='GET'&&url==='/health')return {ok:true,service:'sma-bridge'};
     const now = Date.now();
     for (const [id,record] of sessions) if (record.expires<=now) sessions.delete(id);
     if (method==='POST' && url==='/login') {
@@ -68,7 +67,7 @@ export function createBridge(base) {
       const {value} = await call('/employee/data',{cookie});
       if (!Number.isSafeInteger(value.store?.id)) throw new RequestError(403,'Nhân viên chưa được phân công cửa hàng.');
       const {value:catalog} = await call('/catalog?store='+value.store.id,{cookie});
-      const products = (catalog.products || []).map(({id,sku,name,category,brand,price,quantity,specs})=>({id,sku,name,category,brand,price,quantity,specs}));
+      const products = (catalog.products || []).map(({id,sku,name,category,brand,price,quantity,on_hand,reserved,blocked,specs})=>({id,sku,name,category,brand,price,quantity,on_hand,reserved,blocked,specs}));
       const orders = (value.orders || []).map(({id,code,customer_name,total,status,channel,payment_method,payment_status,created_at,items})=>({
         id,code,customer_name,total,status,channel,payment_method,payment_status,created_at,
         items:(items || []).map(({name,quantity,price})=>({name,quantity,price}))
@@ -76,10 +75,11 @@ export function createBridge(base) {
       return {staff:value.staff,store:value.store,commission:value.commission,products,orders,
         promotions:(catalog.promotions || []).filter(p=>!p.channel || p.channel==='all' || p.channel==='offline')};
     }
-    const {customer_name,phone,payment_method,items,promo_code,dob,gender,occupation,school,member_tier,eligibility_confirmed,simulation,expected_total} = await readJSON(req);
-    if (url!=='/quote' && payment_method!=='cash' && simulation!=='success') throw new RequestError(400,'Cần mô phỏng thanh toán thành công.');
-    const {value} = await call(url==='/quote'?'/employee/orders/quote':'/employee/orders',{method:'POST',cookie,body:{
-      customer_name,phone,payment_method,items,promo_code,dob,gender,occupation,school,member_tier,eligibility_confirmed,expected_total
+    if(url==='/quote'){const body=await readJSON(req);return (await call('/employee/quote',{method:'POST',cookie,body})).value;}
+    const {expected_total,customer_name,phone,payment_method,items,promo_code,dob,gender,occupation,school,member_tier,eligibility_confirmed,simulation} = await readJSON(req);
+    if (payment_method!=='cash' && simulation!=='success') throw new RequestError(400,'Cần mô phỏng thanh toán thành công.');
+    const {value} = await call('/employee/orders',{method:'POST',cookie,body:{
+      expected_total,customer_name,phone,payment_method,items,promo_code,dob,gender,occupation,school,member_tier,eligibility_confirmed
     }});
     return value;
   }

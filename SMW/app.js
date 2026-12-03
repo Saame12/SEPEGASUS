@@ -1,4 +1,3 @@
-const API_BASE=location.pathname.startsWith('/smw')?'/api/smw/':'/api/';
 const icons = {
   brand:'<path d="M2 17 12 4l10 3-7 3 3 3-6 2-3 5-1-5Z"/><path d="m6 14 4-3m5-1 1-3"/>',
   home:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
@@ -29,7 +28,7 @@ const statuses={Created:'Chờ xác nhận',Confirmed:'Đã xác nhận',Receive
 const method = {QR:'Chuyển khoản / QR',Credit:'Visa / Credit',COD:'COD',Cash:'Tiền mặt'};
 const pageList = [
   ['dashboard','Tổng quan','home'],['orders','Đơn hàng','order'],['inventory','Tồn kho','box'],
-  ['returns','Đổi / trả hàng','box'],['requests','Yêu cầu bổ sung','store'],['staff','Nhân viên & KPI','users'],['promotions','Khuyến mãi','tag'],
+  ['requests','Yêu cầu bổ sung','store'],['staff','Nhân viên & KPI','users'],['promotions','Khuyến mãi','tag'],
   ['reports','Báo cáo','report'],['audit','Nhật ký hoạt động','clock']
 ];
 const app=document.querySelector('#app');
@@ -49,7 +48,7 @@ let toastTimer;
 let reportEpoch=0;
 
 async function api(path, payload) {
-  const result=await fetch(API_BASE+path,payload===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  const result=await fetch('/api/'+path,payload===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   const json=await result.json();
   if (!result.ok) throw Object.assign(new Error(json.error),{status:result.status});
   return json;
@@ -90,11 +89,11 @@ const employee = id=>id===(data.store.managerId||'QL-001')?data.store.manager:da
 
 function showLogin() {
   app.innerHTML=html`<main class="login"><section class="panel">${logo}<h1>Quản lý cửa hàng</h1>
-  <form class="form" id="login"><label>Email quản lý<input type="email" name="username" autocomplete="username" required></label>
+  <form class="form" id="login"><label>Tên đăng nhập<input name="username" autocomplete="username" required></label>
   <label>Mật khẩu<input type="password" name="password" autocomplete="current-password" required></label>
   <button class="btn primary">Đăng nhập</button><div class="form-error" aria-live="polite"></div></form>
-
-  <p class="form-note">Tài khoản quản lý được cấp trong cơ sở dữ liệu chung</p></section></main>`;
+  <button type="button" class="btn" data-action="demo">Đăng nhập bằng tài khoản mẫu</button>
+  <p class="form-note">Pegasus Quận 1 · Dữ liệu mô phỏng</p></section></main>`;
   app.querySelector('#login').addEventListener('submit',async event=>{
     event.preventDefault();
     const form=event.currentTarget;
@@ -127,7 +126,7 @@ function render() {
 }
 function renderPage() {
   document.querySelector('#main').innerHTML=({dashboard:overview,orders:ordersPage,inventory:inventoryPage,
-    returns:returnsPage,requests:requestsPage,staff:staffPage,promotions:promotionsPage,reports:reportsPage,audit:auditPage})[view]();
+    requests:requestsPage,staff:staffPage,promotions:promotionsPage,reports:reportsPage,audit:auditPage})[view]();
 }
 function setView(next,initialFilter='all') {
   view=next; filter=initialFilter; search=''; orderChannel='all';
@@ -153,7 +152,7 @@ function stats() {
   const margin=dashboard.revenue ? (dashboard.profit/dashboard.revenue*100).toFixed(1).replace('.',',') : '0';
   const metrics=[
     ['Doanh thu thuần',money(dashboard.revenue),'Sau giảm giá/hoàn tiền, không VAT/phí giao hàng','money','amber'],
-    ['Lợi nhuận gộp',dashboard.costComplete===false?'Chưa đủ giá vốn':money(dashboard.profit),dashboard.costComplete===false?'Đơn cũ thiếu snapshot giá vốn':'Biên lợi nhuận '+margin+'%','growth','green'],
+    ['Lợi nhuận gộp',money(dashboard.profit),'Biên lợi nhuận '+margin+'%','growth','green'],
     ['Đơn hoàn tất',number(dashboard.count),'Online và tại quầy','order','blue'],
     ['Doanh thu online',money(dashboard.online),'Đơn trực tuyến hoàn tất','online','violet']
   ];
@@ -230,35 +229,6 @@ function inventoryPage() {
     '<section class="panel">'+tools('Tìm SKU hoặc sản phẩm…',[['all','Tất cả SKU'],['alert','Tạm hết hàng']])+
     '<div id="results">'+table(['Sản phẩm','Thực tế','Giữ chỗ','Bị khóa','Khả dụng','Trạng thái',''],rows||empty(7,'Không có sản phẩm phù hợp.'))+'</div></section>';
 }
-async function sharedApi(path,method,body) {
-  const response=await fetch('/api/manager/'+path,{method,headers:{'Content-Type':'application/json','X-Session-Scope':'manager'},body:JSON.stringify(body)});
-  const value=await response.json();if(!response.ok)throw Object.assign(new Error(value.error),{status:response.status});return value;
-}
-const returnLabels={requested:'Mới tiếp nhận',under_review:'Đang kiểm tra',approved:'Đã duyệt',item_received:'Đã nhận / kiểm hàng',completed:'Đã hoàn tất',rejected:'Đã từ chối'};
-function returnsPage() {
-  if(!data.shared)return head('Đổi / trả hàng','Chạy chế độ tích hợp để dùng quy trình đổi/trả trên cơ sở dữ liệu chung.');
-  const cases=data.orders.flatMap(order=>(order.returns||[]).map(item=>({...item,order})));
-  const next={requested:'under_review',under_review:'approved',approved:'item_received',item_received:'completed'};
-  return head('Đổi / trả hàng','Tiếp nhận tại cửa hàng gốc, trong 7 ngày lịch sau khi đơn hoàn tất.',btn('Tra cứu đơn gốc','nav',{id:'orders'}))+
-    '<p class="section-note">Trình tự: tiếp nhận → kiểm tra → duyệt → thực nhận và kiểm hàng → hoàn tất thu/hoàn chênh lệch. Không sửa lịch sử đơn gốc.</p><section class="panel">'+
-    table(['Hồ sơ / đơn gốc','Sản phẩm / lý do','Trạng thái','Loại xử lý','Thao tác'],cases.map(c=>html`<tr><td><strong>#${c.id} · ${esc(c.order.id)}</strong><small>${esc(c.order.customer)}</small></td><td>${c.lines.map(l=>esc(l.name)+' × '+l.quantity).join('<br>')}<small>${esc(c.reason)} ${esc(c.decision_note||'')}</small></td><td>${esc(returnLabels[c.status]||c.status)}</td><td>${c.replacement_product_id?'Đổi sản phẩm':'Trả hàng'}<small>Giá trị nhận lại: ${money(c.lines.reduce((sum,l)=>sum+Number(l.refund_amount),0))}</small></td><td>${next[c.status]?btn(returnLabels[next[c.status]],'return-action',{id:c.id+':'+next[c.status]}):''}${c.status==='under_review'?btn('Từ chối','return-action',{id:c.id+':rejected',className:'danger'}):''}</td></tr>`).join('')||empty(5,'Chưa có hồ sơ đổi / trả. Chọn đơn hoàn tất để tiếp nhận.'))+'</section>';
-}
-function createReturn(id) {
-  const order=data.orders.find(o=>o.id===id);
-  const remaining=line=>line.qty-(order.returns||[]).filter(r=>r.status!=='rejected').flatMap(r=>r.lines).filter(l=>l.order_item_id===line.id).reduce((s,l)=>s+l.quantity,0);
-  formModal('Tiếp nhận đổi / trả · '+id,html`<p class="form-note">Khách mang hàng đến cửa hàng đã xử lý đơn. Nhập số lượng nhận lại; để 0 ở dòng không trả. Máy chủ kiểm tra thời hạn và số lượng còn đủ điều kiện.</p>
-    ${order.lines.map(line=>html`<label>${esc(line.sku)} · ${esc(line.name)} (còn tối đa ${remaining(line)})<input name="return-${line.id}" type="number" min="0" max="${remaining(line)}" value="0" required></label>`).join('')}
-    <label>Lý do<textarea name="reason" maxlength="255" required></textarea></label><label>SKU thay thế (để trống nếu trả hàng)<select name="replacement"><option value="">Trả hàng / hoàn tiền</option>${data.products.filter(p=>p.active&&p.available>0).map(p=>html`<option value="${p.dbId}">${esc(p.id)} · ${esc(p.name)} · ${money(p.price)}</option>`).join('')}</select></label><label>Số lượng thay thế<input type="number" name="replacementQty" min="1" max="100" value="1"></label>`,'Tiếp nhận',f=>{
-    const lines=order.lines.map(l=>({id:l.id,quantity:Number(f.get('return-'+l.id))})).filter(l=>l.quantity>0);
-    return sharedApi('orders/'+order.dbId+'/returns','POST',{reason:f.get('reason'),lines,...(f.get('replacement')?{replacement_product_id:Number(f.get('replacement')),replacement_quantity:Number(f.get('replacementQty'))}:{})});
-  });
-}
-function updateReturn(key) {
-  const [id,status]=key.split(':');const record=data.orders.flatMap(o=>o.returns||[]).find(r=>String(r.id)===id);
-  const inspection=status==='item_received'?record.lines.map(l=>html`<label class="check-option"><input type="checkbox" name="sellable-${l.order_item_id}" checked>${esc(l.name)}: đủ điều kiện bán lại (bỏ chọn nếu lỗi/hỏng, đưa vào Blocked)</label>`).join('')+'<label class="check-option"><input type="checkbox" name="received" required>Đã thực nhận và kiểm tra vật lý tất cả dòng hàng.</label>':'';
-  const payment=status==='completed'?'<label class="check-option"><input type="checkbox" name="payment" required>Đã xử lý thu bù / hoàn tiền chênh lệch (COD thủ công, Visa/QR mô phỏng).</label>':'';
-  formModal(returnLabels[status]+' · #'+id,html`${inspection}${payment}<label>${status==='rejected'?'Lý do từ chối':'Ghi chú xác minh'}<textarea name="note" maxlength="255" ${status==='rejected'?'required':''}></textarea></label>`,'Lưu xử lý',f=>sharedApi('returns/'+id,'PATCH',{status,note:f.get('note'),inspection:Object.fromEntries(record.lines.map(l=>[l.order_item_id,f.has('sellable-'+l.order_item_id)])),refund_confirmed:f.has('payment')}));
-}
 function requestsPage() {
   const rows=data.requests.filter(r=>filter==='all'||r.status===filter||(filter==='open'&&['Pending','UnderReview'].includes(r.status))).map(r=>html`<tr><td><strong>${esc(r.id)}</strong><small>${date(r.date,true)}</small></td>
     <td>${r.lines.map(l=>esc(l.sku)+' × '+number(l.qty)).join('<br>')}</td><td>${esc(r.reason)}${r.rejectionReason?'<small>Từ chối: '+esc(r.rejectionReason)+'</small>':''}</td><td>${badge(r.status)}</td><td>${btn('Chi tiết','request-details',{id:r.id})}${r.status==='Pending'?btn('Sửa','request-edit',{id:r.id})+btn('Hủy','request-cancel',{id:r.id}):''}</td></tr>`).join('');
@@ -295,7 +265,7 @@ function promotionsPage() {
   const select=(id,label,value,options)=>html`<label>${label}<select id="${id}" data-promotion-filter="${id.replace('promo-','')}">${options.map(([key,text])=>html`<option value="${key}" ${key===value?'selected':''}>${text}</option>`).join('')}</select></label>`;
   return head('Khuyến mãi','Theo dõi chương trình HQ và tạo ưu đãi riêng của cửa hàng.',btn('Tạo khuyến mãi','promotion',{className:'primary',iconName:'plus'}))+
     html`<section class="panel promotion-tools" aria-label="Tìm kiếm và lọc khuyến mãi"><div class="promotion-filters"><label class="promotion-search">Tìm kiếm<input id="search" type="search" placeholder="Tên, mã, nội dung, danh mục hoặc sản phẩm…" value="${esc(search)}"></label>
-    ${select('promo-status','Trạng thái',promotionFilters.status,[['all','Tất cả trạng thái'],['Đang áp dụng','Đang áp dụng'],['Sắp diễn ra','Sắp diễn ra'],['Đã hết hạn','Đã hết hạn'],['Ngừng áp dụng','Ngừng áp dụng']])}
+    ${select('promo-status','Trạng thái',promotionFilters.status,[['all','Tất cả trạng thái'],['Đang áp dụng','Đang áp dụng'],['Sắp diễn ra','Sắp diễn ra'],['Đã hết hạn','Đã hết hạn']])}
     ${select('promo-scope','Đơn vị ban hành',promotionFilters.scope,[['all','Tất cả đơn vị'],['HQ','Trụ sở chính'],['Store','Cửa hàng']])}
     ${select('promo-application','Phạm vi sản phẩm',promotionFilters.application,[['any','Tất cả phạm vi'],['all','Tất cả sản phẩm'],['categories','Theo danh mục / loại'],['products','Sản phẩm cụ thể'],['unspecified','Chưa cấu hình']])}
     ${btn('Xóa bộ lọc','promotion-reset')}</div><p id="promotion-count" role="status" aria-live="polite">Hiển thị ${list.length} / ${data.promotions.length} khuyến mãi</p></section>`+
@@ -305,15 +275,14 @@ function promotionsPage() {
       <h2>${esc(p.name)}</h2><strong>${esc(p.code)} · Giảm ${p.rate}%</strong><p>${date(p.start)} – ${date(p.end)}</p><p><b>Phạm vi:</b> ${p.scope==='HQ'?'Chương trình trụ sở chính':esc(data.store.name)}<br>${esc(promotionScope(p))}</p>${btn('Xem chi tiết','promotion-details',{id:p.id,iconName:'chevron'})}</article>`;
     }).join('')+(list.length?'':html`<div class="panel promotion-empty"><h2>Không tìm thấy khuyến mãi phù hợp</h2><p>Thử từ khóa khác hoặc xóa bộ lọc để xem tất cả chương trình.</p>${btn('Xóa bộ lọc','promotion-reset')}</div>`)+'</div>';
 }
-const promotionStatus=p=>p.active===false?'Ngừng áp dụng':p.start>data.today?'Sắp diễn ra':p.end<data.today?'Đã hết hạn':'Đang áp dụng';
+const promotionStatus=p=>p.start>data.today?'Sắp diễn ra':p.end<data.today?'Đã hết hạn':'Đang áp dụng';
 function promotionScope(p) {
   if(p.application==='all') return 'Tất cả sản phẩm · '+p.applicableProducts.length+' SKU';
   if(p.application==='categories') return 'Danh mục: '+p.categories.join(', ')+' · '+p.applicableProducts.length+' SKU';
   if(p.application==='products') return p.applicableProducts.length+' sản phẩm được chọn';
   return 'Chưa cấu hình danh mục / sản phẩm áp dụng';
 }
-async function promotionDetails(id) {
-  if(data.shared)data=await api('state');
+function promotionDetails(id) {
   const p=data.promotions.find(p=>p.id===id);
   modal('Chi tiết khuyến mãi',html`<div class="promotion-title"><span class="badge ${promotionStatus(p)==='Đang áp dụng'?'live':''}">${promotionStatus(p)}</span><h3>${esc(p.name)}</h3><strong>${esc(p.code)} · Giảm ${p.rate}%</strong></div>
     <dl><dt>Đơn vị ban hành</dt><dd>${p.scope==='HQ'?'Trụ sở chính':esc(data.store.name)}</dd><dt>Thời hạn (hết ngày)</dt><dd>${date(p.start)} – ${date(p.end)}</dd></dl>
@@ -403,9 +372,9 @@ function conditionSummary(p) {
 }
 function conditionFields(p={}) {
   const c=p.conditions||{};
-  return html`<label>Ưu tiên (số lớn áp dụng trước)<input name="priorityOrder" type="number" min="0" max="1000000" value="${p.priorityOrder||0}"></label><label>Giá trị đơn tối thiểu<input name="minTotal" type="number" min="0" max="1000000000" value="${p.minTotal||0}"></label><label>Giảm tối đa (VND)<input name="maxDiscount" type="number" min="1" max="1000000000" value="${p.maxDiscount||1000000000}"></label><fieldset class="applicability"><legend>Đối tượng và cộng dồn</legend><label>Cộng dồn<select name="stackable" required><option value="false" ${p.stackable!==true?'selected':''}>Không cho phép cộng dồn</option><option value="true" ${p.stackable===true?'selected':''}>Cho phép cộng dồn</option></select></label><div class="split"><label>Tuổi từ (không bắt buộc)<input type="number" name="minAge" min="0" max="120" value="${c.minAge??''}"></label><label>Tuổi đến (không bắt buộc)<input type="number" name="maxAge" min="0" max="120" value="${c.maxAge??''}"></label></div><label>Giới tính<select name="gender">${[['any','Tất cả'],['male','Nam'],['female','Nữ'],['other','Khác']].map(([key,label])=>html`<option value="${key}" ${(c.gender||'any')===key?'selected':''}>${label}</option>`).join('')}</select></label><label>Nghề nghiệp (để trống nếu không giới hạn)<input name="occupation" maxlength="100" value="${esc(c.occupation||'')}" placeholder="Ví dụ: Sinh viên"></label><label>Trường học (không bắt buộc)<input name="school" maxlength="160" value="${esc(c.school||'')}"></label><label>Hạng thành viên<select name="memberTier">${['','Silver','Gold','Platinum','Diamond'].map(t=>html`<option value="${t}" ${(c.memberTier||'')===t?'selected':''}>${t||'Không giới hạn'}</option>`).join('')}</select></label></fieldset>`;
+  return html`<fieldset class="applicability"><legend>Đối tượng và cộng dồn</legend><label>Cộng dồn<select name="stackable" required><option value="false" ${p.stackable!==true?'selected':''}>Không cho phép cộng dồn</option><option value="true" ${p.stackable===true?'selected':''}>Cho phép cộng dồn</option></select></label><div class="split"><label>Tuổi từ (không bắt buộc)<input type="number" name="minAge" min="0" max="120" value="${c.minAge??''}"></label><label>Tuổi đến (không bắt buộc)<input type="number" name="maxAge" min="0" max="120" value="${c.maxAge??''}"></label></div><label>Giới tính<select name="gender">${[['any','Tất cả'],['male','Nam'],['female','Nữ'],['other','Khác']].map(([key,label])=>html`<option value="${key}" ${(c.gender||'any')===key?'selected':''}>${label}</option>`).join('')}</select></label><label>Nghề nghiệp (để trống nếu không giới hạn)<input name="occupation" maxlength="100" value="${esc(c.occupation||'')}" placeholder="Ví dụ: Sinh viên"></label></fieldset>`;
 }
-const conditionInput=f=>({stackable:f.get('stackable')==='true',minAge:f.get('minAge')===''?null:Number(f.get('minAge')),maxAge:f.get('maxAge')===''?null:Number(f.get('maxAge')),gender:f.get('gender'),occupation:f.get('occupation'),priorityOrder:Number(f.get('priorityOrder')||0),minTotal:Number(f.get('minTotal')||0),maxDiscount:Number(f.get('maxDiscount')||1000000000),school:f.get('school')||'',memberTier:f.get('memberTier')||''});
+const conditionInput=f=>({stackable:f.get('stackable')==='true',minAge:f.get('minAge')===''?null:Number(f.get('minAge')),maxAge:f.get('maxAge')===''?null:Number(f.get('maxAge')),gender:f.get('gender'),occupation:f.get('occupation')});
 function newPromotion() {
   formModal('Tạo khuyến mãi cửa hàng',html`<p class="form-note">Chỉ áp dụng tại ${esc(data.store.name)}. Chọn phạm vi, đối tượng và cấu hình cộng dồn.</p>
     <label>Tên chương trình<input name="name" maxlength="100" required></label><div class="split">
@@ -420,12 +389,11 @@ function newPromotion() {
 }
 function orderDetails(id) {
   const o=data.orders.find(o=>o.id===id),buttons=[];
-  if(data.shared&&o.status==='Finished')buttons.push(btn('Tiếp nhận đổi / trả','return-create',{id:o.id}));
   const action=(label,key,className='primary')=>btn(label,'order-action',{id:id+':'+key,className});
   if(o.channel==='online'&&o.status==='Created'&&(o.paymentStatus==='Paid'||o.method==='COD')) buttons.push(action('Xác nhận và phân công','accept'));
   if(o.status==='Confirmed') buttons.push(action('Xác nhận khách đã nhận','receive'));
-  if(o.status==='Received'&&(o.method==='COD'||o.method==='Cash'||o.paymentStatus==='Paid')) buttons.push(action('Xác nhận hoàn tất','finish'));
-  if(o.cancellable!==false&&['Created','Confirmed','Received','Cancelling'].includes(o.status)&&!((o.method==='COD'||o.method==='Cash')&&o.status==='Received')) buttons.push(action('Hủy đơn','cancel','danger'));
+  if(o.status==='Received'&&(o.method==='COD'||o.paymentStatus==='Paid')) buttons.push(action('Xác nhận hoàn tất','finish'));
+  if(['Created','Confirmed','Received'].includes(o.status)&&!(o.method==='COD'&&o.status==='Received')) buttons.push(action('Hủy đơn','cancel','danger'));
   const pay={Pending:'Chờ thanh toán',Paid:'Đã thanh toán',Failed:'Thất bại',Refunded:'Đã hoàn tiền (mô phỏng)'};
   modal('Đơn hàng '+id,html`<dl><dt>Khách hàng</dt><dd>${esc(o.customer)}</dd><dt>Cửa hàng</dt><dd>${esc(o.storeId)}</dd><dt>Trạng thái đơn</dt><dd>${badge(o.status)}</dd><dt>Phụ trách</dt><dd>${esc(employee(o.employee))}</dd><dt>Thanh toán</dt><dd>${esc(method[o.method])}<br>${esc(pay[o.paymentStatus]||o.paymentStatus)}</dd><dt>Hình thức nhận</dt><dd>${o.channel==='offline'||o.receipt==='pickup'?'Nhận tại cửa hàng':'Giao đến địa chỉ'}</dd>${o.channel==='online'&&o.receipt!=='pickup'?html`<dt>Địa chỉ nhận</dt><dd>${esc(o.address||'Chưa lưu trong dữ liệu cũ')}</dd>`:''}<dt>Phí giao hàng</dt><dd>0 ₫</dd><dt>Tổng thanh toán</dt><dd>${money(o.total)}</dd><dt>Ghi nhận doanh thu</dt><dd>${o.finished?date(o.finished,true):'Khi đơn hoàn tất'}</dd></dl>
     ${table(['SKU / sản phẩm','SL','Thành tiền'],o.lines.map(l=>html`<tr><td>${esc(l.name)}<small>${esc(l.sku)}</small></td><td>${l.qty}</td><td class="money">${money(l.qty*l.price)}</td></tr>`).join(''))}
@@ -434,7 +402,7 @@ function orderDetails(id) {
 function updateOrder(id,key) {
   const o=data.orders.find(o=>o.id===id);
   const titles={accept:'Xác nhận và phân công',receive:'Xác nhận khách đã nhận',finish:'Xác nhận hoàn tất',cancel:'Hủy đơn'};
-  const notes={accept:'Xác nhận sẽ trừ tồn và giải phóng giữ chỗ; chốt giá vốn cho từng SKU.',receive:o.channel==='offline'||o.receipt==='pickup'?'Khách đã thực nhận và ký biên bản ngoài hệ thống. Ghi tham chiếu xác minh.':'Quản lý xác minh hàng đã đến địa chỉ nhận. Ghi tham chiếu xác minh.',finish:(o.method==='COD'||o.method==='Cash')?'Xác nhận đã thu tiền COD / tiền mặt thủ công và hoàn tất.':'Xác nhận hoàn tất sau khi khách đã nhận; ghi nhận doanh thu và KPI.',cancel:'Đơn hủy sẽ hoàn tồn đã trừ hoặc giải phóng giữ chỗ. Khoản trả trước được đánh dấu hoàn tiền mô phỏng.'};
+  const notes={accept:'Xác nhận sẽ trừ tồn và giải phóng giữ chỗ; chốt giá vốn cho từng SKU.',receive:o.channel==='offline'||o.receipt==='pickup'?'Khách đã thực nhận và ký biên bản ngoài hệ thống. Ghi tham chiếu xác minh.':'Quản lý xác minh hàng đã đến địa chỉ nhận. Ghi tham chiếu xác minh.',finish:o.method==='COD'?'Xác nhận đã thu tiền COD thủ công và hoàn tất.':'Xác nhận hoàn tất sau khi khách đã nhận; ghi nhận doanh thu và KPI.',cancel:'Đơn hủy sẽ hoàn tồn đã trừ hoặc giải phóng giữ chỗ. Khoản trả trước được đánh dấu hoàn tiền mô phỏng.'};
   const fields=html`<p class="form-note">${notes[key]}</p>`+(key==='accept'?html`<label>Nhân sự phụ trách<select name="employee" required><option value="">Chọn người phụ trách</option>${[...data.employees,{id:data.store.managerId||'QL-001',name:data.store.manager+' (Quản lý)'}].map(e=>html`<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('')}</select></label>`:html`<label>Tham chiếu / ghi chú xác minh<input name="reference" maxlength="180" required></label>`);
   formModal(titles[key]+' · '+id,fields,'Lưu xác nhận',f=>api('orders/'+id+'/action',{action:key,...Object.fromEntries(f)}));
 }
@@ -449,7 +417,7 @@ function exportReport() {
 }
 async function exportPDF(kind='revenue',format='pdf') {
   const snapshot=dashboard;
-  const response=await fetch(API_BASE+'report/'+format+'?'+new URLSearchParams({period:kind==='staff'?'month':snapshot.period,month:kind==='staff'?selectedMonth:snapshot.start.slice(0,7),date:snapshot.start,kind}));
+  const response=await fetch('/api/report/'+format+'?'+new URLSearchParams({period:kind==='staff'?'month':snapshot.period,month:kind==='staff'?selectedMonth:snapshot.start.slice(0,7),date:snapshot.start,kind}));
   if(!response.ok) {
     const result=await response.json();
     throw Object.assign(new Error(result.error),{status:response.status});
@@ -486,22 +454,20 @@ document.addEventListener('click',async event=>{
         break;
       }
       case 'logout': await api('logout',{}); showLogin(); break;
-      case 'nav': if(data?.shared)await load(); setView(id); break;
+      case 'nav': setView(id); break;
       case 'queue': setView(...id.split(':')); break;
       case 'period': await changePeriod(id); break;
       case 'order': orderDetails(id); break;
       case 'order-action': updateOrder(...id.split(':')); break;
       case 'adjust': editStock(id); break;
       case 'request': newRequest(); break;
-      case 'return-create': createReturn(id); break;
-      case 'return-action': updateReturn(id); break;
       case 'request-details': requestDetails(id); break;
       case 'request-edit': newRequest(id); break;
       case 'request-cancel': cancelRequest(id); break;
       case 'export-data': button.disabled=true; try { await exportPDF(...id.split(':')); } finally { button.disabled=false; } break;
       case 'promotion': newPromotion(); break;
       case 'promotion-reset': search=''; promotionFilters={status:'all',scope:'all',application:'any'}; renderPage(); document.querySelector('#search').focus(); break;
-      case 'promotion-details': await promotionDetails(id); break;
+      case 'promotion-details': promotionDetails(id); break;
       case 'promotion-scope': editPromotionScope(id); break;
       case 'export': exportReport(); break;
       case 'export-pdf': button.disabled=true; try { await exportPDF(); } finally { button.disabled=false; } break;

@@ -30,6 +30,8 @@ try{
  await db.execute('UPDATE inventory SET quantity=quantity-1 WHERE store_id=? AND product_id=?',[store,product]);
  await db.execute('INSERT INTO order_history(order_id,actor_id,status,note) VALUES(?,?,?,?)',[r.insertId,store,status,'Dữ liệu kiểm thử ban đầu']);
  }
+ await db.query('UPDATE products SET average_cost=FLOOR(price*0.65)');
+ await db.query('UPDATE order_items i JOIN products p ON p.id=i.product_id SET i.unit_cost=p.average_cost,i.sku_snapshot=p.sku');
  await db.commit();console.log('Đã tạo schema và dữ liệu kiểm thử lưu thật trong MySQL. Mật khẩu các tài khoản demo: Demo@12345');
  }
  await migrate(db);await ensureManagerProfiles(db);

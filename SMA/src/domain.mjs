@@ -1,6 +1,6 @@
 export const money = value => Number(value || 0).toLocaleString('vi-VN') + ' ₫';
 export const normalized = value => String(value ?? '').toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu,'').replace(/đ/g,'d').trim();
-export const statusLabels = {pending:'Chờ xác nhận',confirmed:'Đã xác nhận',processing:'Đang chuẩn bị',ready:'Sẵn sàng nhận',shipping:'Đang giao',received:'Đã nhận hàng',completed:'Hoàn tất',cancelled:'Đã hủy',returned:'Đã trả',cancelling:'Đang hủy'};
+export const statusLabels = {pending:'Chờ xác nhận',confirmed:'Đã xác nhận',processing:'Đang chuẩn bị',ready:'Sẵn sàng nhận',shipping:'Đang giao',received:'Đã nhận hàng',completed:'Hoàn tất',cancelled:'Đã hủy',returned:'Đã trả',cancel_pending:'Chờ huỷ',cancelling:'Chờ huỷ'};
 export const paymentLabels = {cash:'Tiền mặt',card:'Visa / thẻ mô phỏng',bank_transfer:'Ngân hàng / QR mô phỏng'};
 export const promoNeedsCheck = p => p.min_age != null || p.max_age != null || Boolean(p.gender || p.occupation || p.school || p.member_tier);
 export const offlinePromos = promotions => (promotions || []).filter(p=>!p.channel || p.channel==='all' || p.channel==='offline');

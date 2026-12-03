@@ -4,7 +4,7 @@ import {promotionEligibility} from './rules.js';
 
 const config = row => typeof row.config === 'string' ? JSON.parse(row.config) : row.config;
 const orderByPriority = (a,b) => Number(b.priority_order||0)-Number(a.priority_order||0) || a.id-b.id;
-const list = value => {if(typeof value==='string'){try{value=JSON.parse(value);}catch{return [];}}return Array.isArray(value)?value:[];};
+const list = value => Array.isArray(value) ? value : [];
 
 export async function catalogPromotions(store) {
   const [day] = await rows("SELECT DATE_FORMAT(CURDATE(),'%Y-%m-%d') AS date");
@@ -12,7 +12,7 @@ export async function catalogPromotions(store) {
   const local = await rows('SELECT * FROM promotions WHERE active=1 AND (store_id IS NULL OR store_id=?) AND CURDATE() BETWEEN starts_at AND ends_at',[store]);
   const active = company.map(row=>({...config(row),code:row.code,scope:'company',auto_apply:true})).filter(p=>
     p.active && p.starts_at<=day.date && p.ends_at>=day.date && (!list(p.store_ids).length || p.store_ids.map(Number).includes(store)));
-  return [...active,...local.filter(row=>!company.some(campaign=>campaign.code===row.code))].map(p=>({...p,skus:list(p.skus),category_ids:list(p.category_ids)}));
+  return [...active,...local.filter(row=>!company.some(campaign=>campaign.code===row.code))];
 }
 
 export async function calculateDiscount(db,{store,channel,customer,lines,code,manualEligibility}) {

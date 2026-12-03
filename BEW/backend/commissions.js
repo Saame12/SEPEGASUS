@@ -11,9 +11,10 @@ export async function commissionReport(storeId,from,to,db=pool){
  const totals=await rows("SELECT DATE_FORMAT(completed_at,'%Y-%m-01') period,SUM(total-refund_total) revenue FROM orders WHERE store_id=? AND status='completed' AND payment_status<>'refunded' AND completed_at>=DATE_FORMAT(?,'%Y-%m-01') AND completed_at<DATE_ADD(LAST_DAY(?),INTERVAL 1 DAY) GROUP BY period",[storeId,from,to],db);
  const chain=await rows("SELECT staff_id,DATE_FORMAT(recognized_at,'%Y-%m-01') period,SUM(total) revenue FROM commission_sales WHERE recognized_at>=DATE_FORMAT(?,'%Y-%m-01') AND recognized_at<DATE_ADD(LAST_DAY(?),INTERVAL 1 DAY) GROUP BY staff_id,period",[from,to],db);
  const periods=new Set(monthly.map(m=>m.period));
- if(!periods.size)periods.add(from.slice(0,7)+'-01');
+ const start=new Date(from.slice(0,7)+'-01T00:00:00Z'),end=new Date(to.slice(0,7)+'-01T00:00:00Z');
+ for(let count=0;start<=end&&count<1200;count++,start.setUTCMonth(start.getUTCMonth()+1))periods.add(start.toISOString().slice(0,10));
  const details=[];
- for(const p of people){for(const period of periods){
+ for(const p of people.filter(p=>p.kind!=='warehouse')){for(const period of [...periods].sort()){
    const own=monthly.find(m=>m.staff_id===p.id&&m.period===period)||{orders_count:0,revenue:0,units:0};
    const target=targets.find(t=>t.staff_id===p.id&&String(t.period instanceof Date?t.period.toLocaleDateString('en-CA'):t.period).slice(0,10)===period);
    if (p.store_id!==storeId && !own.orders_count) continue;

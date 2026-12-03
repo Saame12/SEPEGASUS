@@ -786,7 +786,7 @@ async function confirmation(code) {
     location.replace('/thanh-toan/' + encodeURIComponent(order.code));
     return;
   }
-  if (['cancelling','cancelled','returned'].includes(order.status)) {
+  if (['cancel_pending','cancelling','cancelled','returned'].includes(order.status)) {
     location.replace(orderUrl(order.code));
     return;
   }
@@ -839,7 +839,7 @@ function promotions() {
 function requestOrder(type, order) {
   const title = type === 'cancel' ? 'Yêu cầu hủy đơn' : 'Yêu cầu trả hàng';
   const dialog = modal(title, `<form id="customer-order-request" class="customer-order-request-form">
-    <p>Cửa hàng sẽ xem xét yêu cầu của bạn cho đơn ${esc(order.code)}.</p>
+    <p>Đơn sẽ chuyển sang Chờ huỷ. Quản lý sẽ xác nhận yêu cầu huỷ của bạn cho đơn ${esc(order.code)}.</p>
     ${field('reason', 'Lý do', '', 'text', 'maxlength="255"')}
     <p class="err" role="alert"></p><button type="submit">Gửi yêu cầu</button></form>`);
   const form = $('#customer-order-request', dialog);

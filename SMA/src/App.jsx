@@ -1,5 +1,5 @@
-import React, {useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, AppState, BackHandler, Image, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TextInput, View} from 'react-native';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
+import {ActivityIndicator, BackHandler, Image, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TextInput, View} from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import {cartLines,isShort,money,normalized,paymentLabels,promoError,promoNeedsCheck,statusLabels,totals,validateSale} from './domain.mjs';
 import {createLive} from './data.mjs';
@@ -57,13 +57,13 @@ function ProductList({items,cart,onChange,readOnly}) {
             <Text style={styles.price}>{money(p.price)}</Text></View>
         </Pressable>
         <View style={styles.between}>
-          <Pill tone={Number(p.quantity)>0?'green':'red'}>{Number(p.quantity)>0?'Khả dụng '+p.quantity:'Tạm hết hàng'}</Pill>
+          <Pill tone={Number(p.quantity)>0?'green':'red'}>{Number(p.quantity)>0?'Khả dụng '+p.quantity:Number(p.on_hand)>0?'Tạm hết hàng · đang giữ hoặc bị khoá':'Tạm hết hàng'}</Pill>
           {!readOnly && (count===0
             ? <Button variant="secondary" label="Thêm" disabled={Number(p.quantity)<=0} onPress={()=>onChange(p.id,1)}/>
             : <View style={styles.row}><Button variant="secondary" label="−" onPress={()=>onChange(p.id,-1)}/>
               <Text style={styles.itemName}>{count}</Text><Button variant="secondary" label="+" disabled={count>=Math.min(Number(p.quantity),100)} onPress={()=>onChange(p.id,1)}/></View>)}
         </View>
-        {details===p.id && <Text style={styles.caption}>{p.specs || 'Chưa có thông số kỹ thuật.'}</Text>}
+        {details===p.id && <Text style={styles.caption}>{p.specs || 'Chưa có thông số kỹ thuật.'}{'\n'}Tồn thực tế: {p.on_hand??'—'} · Giữ chỗ: {p.reserved??0} · Bị khoá: {p.blocked??0}</Text>}
       </Panel>;
     })}
     {!shown.length && <Empty>Không tìm thấy sản phẩm phù hợp.</Empty>}
@@ -114,10 +114,19 @@ function KPI({row}) {
   </>;
 }
 
-function Checkout({snapshot,cart,form,setForm,promoCode,setPromoCode,onQuantity,onSubmit,busy,quote}) {
+function Checkout({snapshot,cart,form,setForm,promoCode,setPromoCode,onQuantity,onSubmit,busy,adapter}) {
   const lines = cartLines(cart,snapshot.products);
   const promo = snapshot.promotions.find(p=>p.code===promoCode);
-  const amount = quote?.total!=null?quote:totals(lines,null);
+  const [quote,setQuote]=useState(null);
+  const [quoteError,setQuoteError]=useState('');
+  const inputKey=JSON.stringify({cart,form,promoCode});
+  useEffect(()=>{let active=true;setQuote(null);setQuoteError('');
+    const timer=setTimeout(()=>adapter.quote({cart,form,promoCode}).then(value=>{if(active)setQuote({...value,key:inputKey});}).catch(e=>{if(active)setQuoteError(e.message);}),250);
+    return ()=>{active=false;clearTimeout(timer);};
+  },[inputKey,adapter]);
+  const ready=quote?.key===inputKey;
+  const amount=ready?quote:totals(lines);
+
   const issue = promoError(promo,form,amount.subtotal);
   function edit(key,value) {
     setForm(previous=>({...previous,[key]:value,
@@ -142,17 +151,17 @@ function Checkout({snapshot,cart,form,setForm,promoCode,setPromoCode,onQuantity,
       <Input label="Tên khách hàng" value={form.customer_name} onChangeText={v=>edit('customer_name',v)} maxLength={120}/>
       <Input label="Số điện thoại" value={form.phone} onChangeText={v=>edit('phone',v)} keyboardType="phone-pad" maxLength={20}/>
     </Panel></Section>
-    <Section title="Khuyến mãi"><Panel><Text style={styles.caption}>Máy chủ tự xét ưu đãi doanh nghiệp trước cửa hàng. Mã chọn chỉ là yêu cầu xét điều kiện; tổng tiền theo báo giá chung.</Text>
-      <Button variant={promo?'secondary':'primary'} label="Không chọn mã riêng" onPress={()=>choosePromo('')}/>
+    <Section title="Khuyến mãi"><Panel>
+      <Button variant={promo?'secondary':'primary'} label="Tự động chọn ưu đãi" onPress={()=>choosePromo('')}/>
       {snapshot.promotions.map(p=><Pressable key={p.code} accessibilityRole="button" accessibilityState={{selected:p.code===promoCode}}
         onPress={()=>choosePromo(p.code)} style={[styles.promoOption,p.code===promoCode&&styles.selectedChip]}><Promotion promo={p}/></Pressable>)}
-      {snapshot.promotions.some(p=>p.min_age!=null||p.max_age!=null) ? <Input label="Ngày sinh (YYYY-MM-DD)" value={form.dob} onChangeText={v=>edit('dob',v)} maxLength={10}/> : null}
-      {snapshot.promotions.some(p=>Boolean(p.gender)) && <View style={styles.chips}>{[['male','Nam'],['female','Nữ'],['other','Khác']].map(([value,label])=>
+      {promo?.min_age!=null || promo?.max_age!=null ? <Input label="Ngày sinh (YYYY-MM-DD)" value={form.dob} onChangeText={v=>edit('dob',v)} maxLength={10}/> : null}
+      {Boolean(promo?.gender) && <View style={styles.chips}>{[['male','Nam'],['female','Nữ'],['other','Khác']].map(([value,label])=>
         <Button key={value} variant={form.gender===value?'primary':'secondary'} label={label} onPress={()=>edit('gender',value)}/>)}</View>}
-      {snapshot.promotions.some(p=>Boolean(p.occupation)) && <Input label="Nghề nghiệp" value={form.occupation} onChangeText={v=>edit('occupation',v)} maxLength={80}/>}
-      {snapshot.promotions.some(p=>Boolean(p.school)) && <Input label="Tên trường" value={form.school} onChangeText={v=>edit('school',v)} maxLength={160}/>}
-      {snapshot.promotions.some(p=>Boolean(p.member_tier)) && <Input label="Hạng thành viên" value={form.member_tier} onChangeText={v=>edit('member_tier',v)} maxLength={20}/>}
-      {snapshot.promotions.some(promoNeedsCheck) && <Button variant={form.eligibility_confirmed?'primary':'secondary'}
+      {Boolean(promo?.occupation) && <Input label="Nghề nghiệp" value={form.occupation} onChangeText={v=>edit('occupation',v)} maxLength={80}/>}
+      {Boolean(promo?.school) && <Input label="Tên trường" value={form.school} onChangeText={v=>edit('school',v)} maxLength={160}/>}
+      {Boolean(promo?.member_tier) && <Input label="Hạng thành viên" value={form.member_tier} onChangeText={v=>edit('member_tier',v)} maxLength={20}/>}
+      {promo && promoNeedsCheck(promo) && <Button variant={form.eligibility_confirmed?'primary':'secondary'}
         label={form.eligibility_confirmed?'Đã đối chiếu điều kiện ✓':'Xác nhận đã đối chiếu điều kiện'}
         onPress={()=>edit('eligibility_confirmed',!form.eligibility_confirmed)}/>}
       {Boolean(issue)&&<Text style={styles.error}>{issue}</Text>}
@@ -168,16 +177,19 @@ function Checkout({snapshot,cart,form,setForm,promoCode,setPromoCode,onQuantity,
     </Panel></Section>
     <Panel>
       <View style={styles.between}><Text style={styles.caption}>Tạm tính</Text><Text>{money(amount.subtotal)}</Text></View>
-      <View style={styles.between}><Text style={styles.caption}>Giảm giá theo máy chủ</Text><Text>{money(amount.discount)}</Text></View>
-      <View style={styles.between}><Text style={styles.itemName}>Tổng theo báo giá</Text><Text style={styles.price}>{money(amount.total)}</Text></View>
-      {quote?.pending&&<Text style={styles.caption}>Đang lấy báo giá mới…</Text>}{quote?.error&&<Text style={styles.error}>{quote.error}</Text>}{quote?.promotions?.map(p=><Text key={p.code} style={styles.caption}>{p.code}: −{money(p.amount)}</Text>)}
-      <Button label={busy?'Đang xác nhận…':'Xác nhận đơn tại quầy'} disabled={busy||!lines.length||isShort(lines)||quote?.total==null||quote?.pending||Boolean(quote?.error)} onPress={onSubmit}/>
+      <View style={styles.between}><Text style={styles.caption}>Giảm giá theo báo giá</Text><Text>{money(issue?0:amount.discount)}</Text></View>
+      <View style={styles.between}><Text style={styles.itemName}>Tổng thanh toán</Text><Text style={styles.price}>{money(issue?amount.subtotal:amount.total)}</Text></View>
+      {quoteError?<Text style={styles.error}>{quoteError}</Text>:!ready?<Text style={styles.caption}>Đang lấy báo giá từ cửa hàng…</Text>:null}
+      {ready&&quote.promotions.map(p=><Text key={p.code} style={styles.caption}>{p.code}: −{money(p.amount)}</Text>)}
+      <Button label={busy?'Đang xác nhận…':'Xác nhận đơn tại quầy'} disabled={busy||!ready||!lines.length||isShort(lines)} onPress={()=>onSubmit(quote.total)}/>
     </Panel>
   </>;
 }
 
 function Workspace() {
-  const [adapter] = useState(()=>serverUrl?createLive(serverUrl):null);
+  const apiUrl=serverUrl;
+  const validServer=/^https?:\/\/[^\s/?#]+(?::\d+)?$/i.test(apiUrl);
+  const adapter=useMemo(()=>validServer?createLive(apiUrl):null,[apiUrl,validServer]);
   const [snapshot,setSnapshot] = useState(null);
   const [email,setEmail] = useState('');
   const [password,setPassword] = useState('');
@@ -187,7 +199,6 @@ function Workspace() {
   const [cart,setCart] = useState({});
   const [form,setForm] = useState(emptyForm);
   const [promoCode,setPromoCode] = useState('');
-  const [quote,setQuote] = useState(null);
   const [receipt,setReceipt] = useState(null);
   const inFlight = useRef(false);
   const scroll = useRef(null);
@@ -243,22 +254,14 @@ function Workspace() {
       return result;
     });
   }
-  useEffect(()=>{
-    let cancelled=false;
-    if(screen!=='checkout'||!Object.keys(cart).length||!adapter){setQuote(null);return;}
-    setQuote({pending:true});
-    const timer=setTimeout(()=>adapter.quote({cart,form,promoCode}).then(value=>{if(!cancelled)setQuote(value);}).catch(error=>{if(!cancelled)setQuote({error:error.message});}),300);
-    return ()=>{cancelled=true;clearTimeout(timer);};
-  },[screen,cart,form,promoCode]);
-  function submit() {
+  function submit(expectedTotal) {
     return action(async()=>{
       const lines = cartLines(cart,snapshot.products);
       const promo = snapshot.promotions.find(p=>p.code===promoCode);
       const problem = promoCode&&!promo ? 'Ưu đãi đã thay đổi. Chọn lại mã.' : validateSale(lines,promo,form);
       if (problem) throw Error(problem);
-      if(quote?.total==null||quote.pending||quote.error)throw Error('Chờ báo giá hợp lệ trước khi xác nhận.');
       let result;
-      try { result = await adapter.submit({cart,form,promoCode,expectedTotal:quote.total}); }
+      try { result = await adapter.submit({cart,form:{...form,expected_total:expectedTotal},promoCode}); }
       catch (failure) {
         if (failure.status===409) {
           const refreshed = await adapter.load().catch(()=>null);
@@ -274,13 +277,6 @@ function Workspace() {
   }
 
   const refresh = ()=>action(async()=>setSnapshot(await adapter.load()));
-  useEffect(()=>{
-    if(!snapshot)return;
-    const listener=AppState.addEventListener('change',state=>{
-      if(state==='active')refresh();
-    });
-    return ()=>listener.remove();
-  },[adapter,Boolean(snapshot)]);
   const dayMonth = snapshot?.commission?.[0];
   const errorNote = error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null;
   if (!snapshot) return <SafeAreaView style={styles.safe}>
@@ -297,7 +293,7 @@ function Workspace() {
           <Input label="Mật khẩu" value={password} onChangeText={setPassword} secureTextEntry autoComplete="current-password"/>
           {errorNote}
           <Button label={busy?'Đang đăng nhập…':'Đăng nhập'} disabled={!adapter||busy||!email.trim()||!password} onPress={()=>signIn(email,password)}/>
-          {!serverUrl && <Text style={styles.error}>Cần cấu hình EXPO_PUBLIC_SMA_API_URL để kết nối máy chủ.</Text>}
+          {!validServer && <Text style={styles.error}>Ứng dụng chưa được cấu hình kết nối. Vui lòng liên hệ quản lý cửa hàng.</Text>}
         </Panel>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -327,13 +323,14 @@ function Workspace() {
     {snapshot.promotions.map(p=><Panel key={p.code}><Promotion promo={p}/></Panel>)}
     {!snapshot.promotions.length&&<Empty>Cửa hàng chưa có khuyến mãi tại quầy.</Empty>}
   </>;
-  if (screen==='checkout') content = <Checkout {...{snapshot,cart,form,setForm,promoCode,setPromoCode,busy,quote}} onQuantity={changeQuantity} onSubmit={submit}/>;
+  if (screen==='checkout') content = <Checkout {...{snapshot,cart,form,setForm,promoCode,setPromoCode,busy,adapter}} onQuantity={changeQuantity} onSubmit={submit}/>;
   if (screen==='profile') content = <>
     <Panel><Text style={styles.sectionTitle}>{snapshot.staff.name}</Text><Text style={styles.caption}>{snapshot.staff.position}</Text>
       <Text style={styles.itemName}>{branch(snapshot)}</Text><Text style={styles.caption}>{snapshot.staff.email}</Text></Panel>
     <Section title="KPI và hoa hồng tháng này"><Panel><KPI row={dayMonth}/>
       {dayMonth&&<Text style={styles.caption}>Đơn hoàn tất {dayMonth.orders_count} · Doanh thu {money(dayMonth.revenue)}</Text>}</Panel>
-      <Text style={styles.caption}>KPI tính theo sản phẩm bán trong các đơn đã hoàn tất.</Text></Section>
+      <Text style={styles.caption}>KPI 150 triệu đồng/tháng, tính theo giá trị bill hoàn tất sau giảm giá và trước VAT.</Text></Section>
+    <Panel><Text style={styles.itemName}>Nhân sự và chỉ tiêu · BMW</Text><Text style={styles.caption}>PEGASUS đang phát triển</Text></Panel>
     <Button label="Đăng xuất" variant="secondary" disabled={busy} onPress={()=>action(async()=>{try{await adapter.logout();}finally{clear();}})}/>
   </>;
   if (screen==='receipt'&&receipt) content = <Panel>
@@ -343,7 +340,7 @@ function Workspace() {
   </Panel>;
 
   return <SafeAreaView style={styles.safe}>
-    <View style={styles.top}><View style={[styles.row,styles.flex]}>{subpage&&<Button label="←" variant="secondary" disabled={busy} onPress={()=>navigate(screen==='checkout'?'pos':screen==='receipt'?'orders':'home')}/>}
+    <View style={styles.top}><View style={[styles.row,styles.flex]}>{subpage&&<Button label="Quay lại" variant="secondary" disabled={busy} onPress={()=>navigate(screen==='checkout'?'pos':screen==='receipt'?'orders':'home')}/>}
       <View style={styles.flex}><Text numberOfLines={1} style={styles.brandText}>{branch(snapshot)}</Text>
         <Text accessibilityRole="header" style={styles.screenTitle}>{visits[screen]}</Text></View></View>
     </View>
@@ -356,7 +353,7 @@ function Workspace() {
     </KeyboardAvoidingView>
     {screen==='pos'&&count>0&&<View style={styles.cartBar}>
       <View style={styles.flex}><Text style={styles.itemName}>{count} sản phẩm</Text><Text style={styles.caption}>{money(totals(cartLines(cart,snapshot.products)).subtotal)}</Text></View>
-      <Button label="Kiểm tra đơn →" onPress={()=>navigate('checkout')}/>
+      <Button label="Kiểm tra đơn" onPress={()=>navigate('checkout')}/>
     </View>}
     {!subpage&&<View style={styles.nav}>{tabs.map(([key,label,glyph])=>
       <Pressable key={key} accessibilityRole="tab" accessibilityState={{selected:screen===key}} onPress={()=>navigate(key)}

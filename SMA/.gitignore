@@ -1,7 +1,6 @@
 .expo/
 node_modules/
 .env
-.env.*
-!.env.example
 dist/
 *.log
+.runtime/

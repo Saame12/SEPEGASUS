@@ -67,7 +67,7 @@ export const businessDate = value => businessTime.format(new Date(value ?? Date.
 export const available = p => p.onHand - p.reserved - p.blocked;
 export const canSellOffline = (p, qty = 1) => p.onHand>0 && available(p) >= qty;
 export const billValue=o=>Math.max(0,(o.netSubtotal ?? o.total-(o.vatAmount||0)-(o.shippingFee||0))-(o.refundAmount||0));
-export const billCost=o=>o.netCost??(o.lines?.length?o.lines.reduce((sum,l)=>sum+(l.cost||0)*l.qty,0):(o.cost||0));
+export const billCost=o=>o.lines?.length?o.lines.reduce((sum,l)=>sum+(l.cost||0)*l.qty,0):(o.cost||0);
 export function periodBounds(period, selected) {
   if (period === 'day') {
     const end = new Date(selected+'T00:00:00Z');

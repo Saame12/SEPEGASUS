@@ -17,8 +17,8 @@ test('Hủy/trả kết thúc riêng và không tạo ngày giờ giả',()=>{
 test('Escape dữ liệu khách/sản phẩm/ghi chú',()=>{
  const unsafe='<img src=x onerror=alert(1)>',html=customerOrderCard({...fixture,customer_name:unsafe,address:unsafe,items:[{name:unsafe,quantity:1}],requests:[{type:'cancel',status:'pending',reason:unsafe,note:unsafe}]});assert.ok(!html.includes(unsafe));assert.ok(html.includes('&lt;img'));
 });
-test('Khách thấy Chờ duyệt, Đang hủy rồi Đã hủy đúng các bước',()=>{
- const requests=[{type:'cancel',status:'pending',reason:'Đổi nhu cầu'}];assert.equal(orderStatusLabel({...fixture,status:'confirmed',requests}),'Chờ duyệt hủy');assert.equal(orderStatusLabel({...fixture,status:'cancelling',requests}),'Đang hủy');assert.equal(orderStatusLabel({...fixture,status:'cancelled'}),'Đã hủy');
+test('Khách thấy Chờ huỷ rồi Đã hủy đúng các bước',()=>{
+ const requests=[{type:'cancel',status:'pending',reason:'Đổi nhu cầu'}];assert.equal(orderStatusLabel({...fixture,status:'confirmed',requests}),'Chờ huỷ');assert.equal(orderStatusLabel({...fixture,status:'cancelling',requests}),'Chờ huỷ');assert.equal(orderStatusLabel({...fixture,status:'cancelled'}),'Đã hủy');
  assert.ok(!customerOrderCard({...fixture,status:'cancelling',requests}).includes('data-action="cancel"'));
 });
 test('Đơn COD chưa thu tiền vẫn yêu cầu hủy khi đang giao, đã thu tiền thì không',()=>{

@@ -89,9 +89,8 @@ test('Phạm vi chính: MySQL, quyền cửa hàng, online/offline, thanh toán,
   assert.equal((await request('/employee/orders','POST',{...offline,promo_code:'STUDENT',dob:'2004-01-01',gender:'male',occupation:'Sinh viên'},employee)).status,400);
   const bill=await must('/employee/orders','POST',{...offline,promo_code:'STUDENT',dob:'2004-01-01',gender:'male',occupation:'Sinh viên',eligibility_confirmed:true},employee,201);
   assert.ok(bill.code.startsWith('POS-'));assert.equal((await get(bill.id,m)).channel,'offline');assert.equal((await get(bill.id,m)).staff_id,2);
-  assert.equal((await request('/employee/orders/'+bill.id+'/received','POST',{},employeeOther)).status,403);
-  assert.equal((await request('/employee/orders/'+bill.id+'/received','POST',{},employee)).status,403);
-  await must('/manager/orders/'+bill.id,'PATCH',{status:'received'},m);await must('/manager/orders/'+bill.id,'PATCH',{payment_status:'paid',status:'completed'},m);
+  assert.equal((await request('/employee/orders/'+bill.id+'/received','POST',{},employeeOther)).status,404);
+  await must('/employee/orders/'+bill.id+'/received','POST',{},employee);await must('/manager/orders/'+bill.id,'PATCH',{payment_status:'paid',status:'completed'},m);
   assert.ok((await must('/employee/data','GET',undefined,employee)).commission.some(d=>d.commission>0));
   assert.equal((await get(bill.id,c)),undefined);
   const warehouse='/manager/warehouse-requests';

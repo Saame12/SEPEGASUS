@@ -7,7 +7,7 @@ import {join} from 'node:path';
 
 test('report, PDF and promotion APIs',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'pegasus-test-'));
-  const entry=new URL('../server.mjs',import.meta.url).href;
+  const entry=new URL('../legacy-server.mjs',import.meta.url).href;
   const source=`const {server}=await import(${JSON.stringify(entry)}); const ready=()=>console.log('TEST_PORT:'+server.address().port); if(server.listening) ready(); else server.once('listening',ready);`;
   const child=spawn(process.execPath,['--input-type=module','-e',source],{env:{...process.env,SMW_PORT:'0',SMW_DATA_DIR:dir},windowsHide:true,stdio:['ignore','pipe','pipe']});
   try {

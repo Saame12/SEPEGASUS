@@ -2,7 +2,7 @@ import PDFDocument from 'pdfkit';
 import { existsSync } from 'node:fs';
 import { businessDate } from './data-model.mjs';
 
-const money=n=>n==null?'Chưa đủ giá vốn':new Intl.NumberFormat('vi-VN').format(n)+' VND';
+const money=n=>new Intl.NumberFormat('vi-VN').format(n)+' VND';
 const shortDate=s=>s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4);
 export function revenuePDF(store,report) {
   const font=[process.env.SMW_FONT_PATH,'C:/Windows/Fonts/arial.ttf','/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'].find(p=>p&&existsSync(p));

@@ -30,7 +30,7 @@ export function workbook(sheets) {
 export function reportRows(state,result,staff,kind) {
   if(kind==='inventory') return {title:'BÁO CÁO TỒN KHO',headers:['SKU','Sản phẩm','OnHand','Reserved','Blocked','Available'],rows:state.products.map(p=>[p.id,p.name,p.onHand,p.reserved,p.blocked,p.onHand-p.reserved-p.blocked])};
   if(kind==='staff') return {title:'KPI VÀ HOA HỒNG',headers:['Mã nhân sự','Họ tên','Doanh thu cá nhân (VND)','Mục tiêu (VND)','Hoàn thành (%)','Hoa hồng cơ sở (VND)','Hoa hồng được nhận (VND)','Doanh thu cửa hàng tính thưởng QLCH (VND)'],rows:staff.map(e=>[e.id,e.name,e.actual,e.target,Math.round(e.attained*10000)/100,e.base,e.commission,e.manager?e.storeRevenue:''])};
-  return {title:'DOANH THU THUẦN',headers:['Chỉ tiêu','Giá trị'],rows:[['Doanh thu thuần (VND)',result.revenue],['Giá vốn (VND)',result.costComplete===false?'Chưa đủ dữ liệu':result.revenue-result.profit],['Lợi nhuận gộp (VND)',result.costComplete===false?'Chưa đủ dữ liệu':result.profit],['Đơn hoàn tất',result.count],['Doanh thu online (VND)',result.online],['Doanh thu tại quầy (VND)',result.revenue-result.online]]};
+  return {title:'DOANH THU THUẦN',headers:['Chỉ tiêu','Giá trị'],rows:[['Doanh thu thuần (VND)',result.revenue],['Giá vốn (VND)',result.revenue-result.profit],['Lợi nhuận gộp (VND)',result.profit],['Đơn hoàn tất',result.count],['Doanh thu online (VND)',result.online],['Doanh thu tại quầy (VND)',result.revenue-result.online]]};
 }
 export function reportXLSX(state,result,staff,kind,month) {
   const data=reportRows(state,result,staff,kind);

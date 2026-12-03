@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {canCancelOrder,commissionFor,promotionEligibility,ageOn,validPeriod} from '../backend/rules.js';
 import {customerCanCancel} from '../client.js';
 test('BR-43/44: trả trước hủy trước Finished; COD chỉ khi chưa thu tiền, frontend/backend đồng nhất',()=>{
- for(const method of ['cash','card','bank_transfer'])for(const state of ['pending','confirmed','processing','ready','shipping','received','completed','cancelled','returned','cancelling'])for(const paid of ['unpaid','paid']){
+ for(const method of ['cash','card','bank_transfer'])for(const state of ['pending','confirmed','processing','ready','shipping','received','completed','cancelled','returned','cancel_pending','cancelling'])for(const paid of ['unpaid','paid']){
   const o={channel:'online',status:state,payment_method:method,payment_status:paid};
-  const expected=!['completed','cancelled','returned','cancelling'].includes(state)&&(method!=='cash'||(state!=='received'&&paid==='unpaid'));
+  const expected=!['completed','cancelled','returned','cancel_pending','cancelling'].includes(state)&&(method!=='cash'||(state!=='received'&&paid==='unpaid'));
   assert.equal(canCancelOrder(o),expected);assert.equal(customerCanCancel(o),expected);
  }
  assert.equal(canCancelOrder({channel:'offline',status:'confirmed',payment_method:'cash',payment_status:'unpaid'}),false);

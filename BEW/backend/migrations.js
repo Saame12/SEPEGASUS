@@ -6,14 +6,18 @@ export async function migrate(db=pool){
     const found=await rows('SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND COLUMN_NAME=?',[table,name],db);
     if(!found.length)await db.query(`ALTER TABLE \`${table}\` ADD COLUMN \`${name}\` ${definition}`);
   }
+  await add('promotions','school',"VARCHAR(160) NOT NULL DEFAULT ''");
+  await add('promotions','member_tier',"VARCHAR(20) NOT NULL DEFAULT ''");
+  await add('promotions','skus','JSON NULL');
+  await add('promotions','category_ids','JSON NULL');
+  await add('products','average_cost','DECIMAL(18,4) NULL');
+  await add('order_items','unit_cost','DECIMAL(18,4) NULL');
+  await add('orders','cancel_requested_at','DATETIME NULL');
+  await add('orders','cancelled_at','DATETIME NULL');
   await add('users','school',"VARCHAR(160) NOT NULL DEFAULT ''");
   await add('products','unit',"VARCHAR(40) NOT NULL DEFAULT ''");
   await add('inventory','reserved','INT NOT NULL DEFAULT 0');
   await add('inventory','blocked','INT NOT NULL DEFAULT 0');
-  await add('order_items','cost_snapshot','DECIMAL(18,4) NULL');
-  for(const field of ['skus','category_ids']) await add('promotions',field,'JSON NULL');
-  await add('promotions','school',"VARCHAR(160) NOT NULL DEFAULT ''");
-  await add('promotions','member_tier',"VARCHAR(20) NOT NULL DEFAULT ''");
   await add('orders','stock_state',"ENUM('reserved','released','deducted') NULL");
   await add('orders','reserved_until','DATETIME NULL');
   await add('orders','refund_total','DECIMAL(14,0) NOT NULL DEFAULT 0');
@@ -41,7 +45,7 @@ export async function migrate(db=pool){
   ) ENGINE=InnoDB`);
   await add('return_cases','replacement_product_id','INT NULL');
   await add('return_cases','replacement_quantity','INT NULL');
-  await add('return_cases','replacement_price','DECIMAL(14,0) NULL');
+  await add('return_cases','replacement_price','DECIMAL(18,4) NULL');
   await add('return_cases','replacement_order_id','INT NULL');
   await db.query('CREATE TABLE IF NOT EXISTS bm_targets (staff_id INT NOT NULL, period DATE NOT NULL, amount DECIMAL(14,0) NOT NULL, PRIMARY KEY(staff_id,period), FOREIGN KEY(staff_id) REFERENCES staff(id)) ENGINE=InnoDB');
   const [role]=await rows("SELECT COLUMN_TYPE type FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='users' AND COLUMN_NAME='role'",[],db);
@@ -60,4 +64,14 @@ export async function migrate(db=pool){
   await rows("UPDATE orders SET completed_at=COALESCE((SELECT MIN(h.created_at) FROM order_history h WHERE h.order_id=orders.id AND h.status='completed'),created_at) WHERE status IN ('completed','returned') AND completed_at IS NULL",[],db);
   await rows("INSERT IGNORE INTO commission_sales(order_id,store_id,staff_id,total,units,recognized_at) SELECT o.id,o.store_id,o.staff_id,o.total,SUM(i.quantity),o.completed_at FROM orders o JOIN order_items i ON i.order_id=o.id WHERE o.completed_at IS NOT NULL AND o.staff_id IS NOT NULL GROUP BY o.id,o.store_id,o.staff_id,o.total,o.completed_at",[],db);
   await rows("UPDATE staff SET kind='warehouse' WHERE position LIKE '%kho%' AND kind='sales'",[],db);
+  async function index(table,name,columns){
+    const found=await rows('SELECT INDEX_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND INDEX_NAME=?',[table,name],db);
+    if(!found.length)await db.query('CREATE INDEX '+name+' ON '+table+' ('+columns+')');
+  }
+  await index('orders','orders_store_status','store_id,status');
+  await index('orders','orders_store_finished','store_id,completed_at');
+  await index('orders','orders_customer_history','user_id,created_at');
+  await index('order_items','items_order_product','order_id,product_id');
+  await index('service_requests','requests_pending','status,order_id');
+  await index('commission_sales','commission_store_month','store_id,recognized_at');
 }

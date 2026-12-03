@@ -2,7 +2,6 @@ import {randomBytes} from 'node:crypto';
 import {rows, tx} from './db.js';
 import {check, integer} from './domain.js';
 import {recognizeCommission} from './commissions.js';
-import {snapshotCosts} from './offline-pricing.js';
 
 const transitions = {requested:['under_review'],under_review:['approved','rejected'],approved:['item_received'],item_received:['completed']};
 
@@ -107,7 +106,6 @@ export function registerReturns({route, manager, history, text}) {
           replacementOrderId=result.insertId;
           await rows('INSERT INTO order_items(order_id,product_id,name,quantity,price,sku_snapshot) VALUES(?,?,?,?,?,?)',
             [replacementOrderId,replacementId,product.name,replacementQty,record.replacement_price,product.sku],db);
-          await snapshotCosts(db,replacementOrderId);
           await rows("UPDATE orders SET status='completed' WHERE id=?",[replacementOrderId],db);
           await recognizeCommission(db,replacementOrderId);
           await history(db,replacementOrderId,actor.id,'completed','Đơn đổi hàng từ hồ sơ #'+id);
