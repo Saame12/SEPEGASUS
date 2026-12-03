@@ -1,6 +1,7 @@
 # Pegasus — BEW, SMA, SMW dùng chung MySQL
 
-Hướng dẫn cài đặt từng bước: [instruction.md](instruction.md).
+Hướng dẫn cài đặt: [instruction.md](instruction.md).
+Thiết kế OOP/SOLID: [architecture.md](architecture.md).
 
 Tích hợp theo Project Report v0.8. BEW là backend nghiệp vụ và MySQL dùng chung;
 SMA và SMW sử dụng cùng tài khoản theo vai trò, tồn kho, khuyến mãi và đơn hàng.

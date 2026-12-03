@@ -21,6 +21,11 @@ test('BEW ↔ SMW ↔ SMA: shared orders, promotions, stock, returns, membership
   await db.query('INSERT INTO wm_inventory(product_id,on_hand,average_cost) SELECT id,100,price/2 FROM products ON DUPLICATE KEY UPDATE average_cost=VALUES(average_cost)');
   await start('server.js',44318);await start('../SMW/shared-server.mjs',44317);await start('../SMA/server/bridge.mjs',44320);
   const {cookie:customer}=await call(44318,'/api/auth/login','POST',{email:'nam@example.com',password:'Demo@12345'}, {'X-Session-Scope':'customer'});
+  for (const [port, path] of [[44318,'/http/BrowserApiClient.js'],[44318,'/client.js'],[44318,'/smw/StoreApiClient.mjs'],[44317,'/StoreApiClient.mjs']]) {
+    const asset = await fetch('http://127.0.0.1:'+port+path);
+    assert.equal(asset.status,200,'Browser module: '+path);
+    assert.match(asset.headers.get('content-type'),/javascript/);
+  }
   const {cookie:manager}=await call(44317,'/api/login','POST',{username:'manager.q1@v0tech.vn',password:'Demo@12345'});
   const {value:{token}}=await call(44320,'/login','POST',{email:'staff.q1@v0tech.vn',password:'Demo@12345'});
   const C={Cookie:customer,'X-Session-Scope':'customer'},M={Cookie:manager},S={Authorization:'Bearer '+token};

@@ -1,10 +1,12 @@
+import {BrowserApiClient} from './http/BrowserApiClient.js';
 export const $=(s,root=document)=>root.querySelector(s);
 export const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const money=n=>Number(n||0).toLocaleString('vi-VN')+' ₫';
 export const date=d=>new Date(d).toLocaleString('vi-VN');
 export const status={pending:'Chờ xác nhận',confirmed:'Đã xác nhận',processing:'Đang chuẩn bị',received:'Đã nhận hàng',cancelling:'Đang hủy',ready:'Sẵn sàng nhận tại cửa hàng',shipping:'Đang giao hàng',completed:'Hoàn tất',cancelled:'Đã hủy',returned:'Đã trả hàng',approved:'Đã duyệt',rejected:'Từ chối',unpaid:'Chưa thanh toán',failed:'Thanh toán thất bại',paid:'Đã thu tiền',refunded:'Đã ghi nhận hoàn tiền'};
 export const label=s=>status[s]||s;
-export async function api(url,method='GET',body){const r=await fetch('/api'+url,{method,headers:{'Content-Type':'application/json','X-Session-Scope':['manager','employee'].includes(document.body.dataset.role)?document.body.dataset.role:'customer'},credentials:'same-origin',cache:'no-store',body:body===undefined?undefined:JSON.stringify(body)});const data=await r.json();if(!r.ok){const error=Error(data.error||'Không thể kết nối máy chủ');error.status=r.status;throw error;}return data;}
+const browserApi = new BrowserApiClient({scope: () => ['manager','employee'].includes(document.body.dataset.role) ? document.body.dataset.role : 'customer'});
+export const api = (url, method = 'GET', body) => browserApi.request(url, method, body);
 export function toast(s){let el=$('#live-toast');if(!el){el=document.createElement('div');el.id='live-toast';el.setAttribute('role','status');document.body.append(el);}el.textContent=s;el.hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.hidden=true,5000);}
 export const button=(title,action,id='',cls='')=>`<button type="button" class="btn ${cls}" data-action="${action}" data-id="${esc(id)}">${esc(title)}</button>`;
 export const field=(name,title,value='',type='text',extra='')=>`<label class="live-field">${esc(title)}<input name="${name}" type="${type}" value="${esc(value)}" required ${extra}></label>`;

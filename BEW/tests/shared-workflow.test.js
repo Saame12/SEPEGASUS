@@ -7,7 +7,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import mysql from 'mysql2/promise';
 import {config} from '../backend/db.js';
 
-test('BEW, SMW, SMA, BMW và WMW dùng cùng dữ liệu và phạm vi chi nhánh', {timeout:60000,skip:!['../IMW/server.mjs','../BMW/server.mjs','../SMW/shared-server.mjs'].every(path=>existsSync(path))}, async () => {
+test('BEW, SMW, SMA, BMW và WMW dùng cùng dữ liệu và phạm vi chi nhánh', {timeout:60000,skip:!['../WMW/server.mjs','../BMW/server.mjs','../SMW/shared-server.mjs'].every(path=>existsSync(path))}, async () => {
   const database='v0_store_test_'+process.pid;
   const env={...process.env,DB_NAME:database,PORT:'44081',BMW_PORT:'44082',WMW_PORT:'44083',SMW_PORT:'44084',SMA_PORT:'44085',
     SMW_BEW_URL:'http://127.0.0.1:44081',SMA_BEW_URL:'http://127.0.0.1:44081'};
@@ -47,7 +47,7 @@ test('BEW, SMW, SMA, BMW và WMW dùng cùng dữ liệu và phạm vi chi nhán
     db=await mysql.createConnection({...config,database});
     const bew=await start('server.js',44081,'/api/health');
     const bmw=await start('../BMW/server.mjs',44082,'/api/health');
-    const wmw=await start('../IMW/server.mjs',44083,'/api/session');
+    const wmw=await start('../WMW/server.mjs',44083,'/api/session');
     const smw=await start('../SMW/shared-server.mjs',44084,'/');
     const sma=await start('../SMA/server/bridge.mjs',44085,'/workspace');
     const manager=(await call(smw,'/api/auth/login',{method:'POST',body:{email:'manager.q1@v0tech.vn',password:'Demo@12345'}})).cookie;

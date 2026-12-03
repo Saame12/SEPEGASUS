@@ -28,7 +28,7 @@ thử cũ, không phải SMA.
   dùng `npm.cmd` thay thế, không cần đổi chính sách hệ thống.
 
 ```powershell
-git clone --branch feature/latest-bew-sma-smw --single-branch https://github.com/Saame12/SEPEGASUS.git
+git clone --branch method-SOLID-OOP --single-branch https://github.com/Saame12/SEPEGASUS.git
 cd SEPEGASUS
 ```
 
@@ -200,3 +200,5 @@ Bundle không phải APK và không thay thế kiểm thử trên điện thoạ
 
 Tài liệu: [Expo Go](https://docs.expo.dev/get-started/start-developing/),
 [SDK không tương thích](https://docs.expo.dev/troubleshooting/expo-go-version-mismatch/).
+
+Thiết kế các lớp và nguyên lý SOLID: [architecture.md](architecture.md).

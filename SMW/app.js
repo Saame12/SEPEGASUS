@@ -1,3 +1,4 @@
+import {StoreApiClient} from './StoreApiClient.mjs';
 const API_BASE=location.pathname.startsWith('/smw')?'/api/smw/':'/api/';
 const icons = {
   brand:'<path d="M2 17 12 4l10 3-7 3 3 3-6 2-3 5-1-5Z"/><path d="m6 14 4-3m5-1 1-3"/>',
@@ -48,12 +49,8 @@ let promotionFilters={status:'all',scope:'all',application:'any'};
 let toastTimer;
 let reportEpoch=0;
 
-async function api(path, payload) {
-  const result=await fetch(API_BASE+path,payload===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-  const json=await result.json();
-  if (!result.ok) throw Object.assign(new Error(json.error),{status:result.status});
-  return json;
-}
+const storeApi = new StoreApiClient({base: API_BASE});
+const api = (path, payload) => storeApi.request(path, payload);
 function notify(message) {
   clearTimeout(toastTimer);
   toast.textContent=message;
@@ -230,10 +227,7 @@ function inventoryPage() {
     '<section class="panel">'+tools('Tìm SKU hoặc sản phẩm…',[['all','Tất cả SKU'],['alert','Tạm hết hàng']])+
     '<div id="results">'+table(['Sản phẩm','Thực tế','Giữ chỗ','Bị khóa','Khả dụng','Trạng thái',''],rows||empty(7,'Không có sản phẩm phù hợp.'))+'</div></section>';
 }
-async function sharedApi(path,method,body) {
-  const response=await fetch('/api/manager/'+path,{method,headers:{'Content-Type':'application/json','X-Session-Scope':'manager'},body:JSON.stringify(body)});
-  const value=await response.json();if(!response.ok)throw Object.assign(new Error(value.error),{status:response.status});return value;
-}
+const sharedApi = (path, method, body) => storeApi.manager(path, method, body);
 const returnLabels={requested:'Mới tiếp nhận',under_review:'Đang kiểm tra',approved:'Đã duyệt',item_received:'Đã nhận / kiểm hàng',completed:'Đã hoàn tất',rejected:'Đã từ chối'};
 function returnsPage() {
   if(!data.shared)return head('Đổi / trả hàng','Chạy chế độ tích hợp để dùng quy trình đổi/trả trên cơ sở dữ liệu chung.');
@@ -449,7 +443,7 @@ function exportReport() {
 }
 async function exportPDF(kind='revenue',format='pdf') {
   const snapshot=dashboard;
-  const response=await fetch(API_BASE+'report/'+format+'?'+new URLSearchParams({period:kind==='staff'?'month':snapshot.period,month:kind==='staff'?selectedMonth:snapshot.start.slice(0,7),date:snapshot.start,kind}));
+  const response=await storeApi.download('report/'+format+'?'+new URLSearchParams({period:kind==='staff'?'month':snapshot.period,month:kind==='staff'?selectedMonth:snapshot.start.slice(0,7),date:snapshot.start,kind}));
   if(!response.ok) {
     const result=await response.json();
     throw Object.assign(new Error(result.error),{status:response.status});
