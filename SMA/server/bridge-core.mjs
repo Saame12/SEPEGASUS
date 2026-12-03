@@ -39,6 +39,7 @@ export function createBridge(base) {
 
   async function handle(req) {
     const {method,url} = req;
+    if(method==='GET'&&url==='/health')return {ok:true,service:'sma-bridge'};
     const now = Date.now();
     for (const [id,record] of sessions) if (record.expires<=now) sessions.delete(id);
     if (method==='POST' && url==='/login') {

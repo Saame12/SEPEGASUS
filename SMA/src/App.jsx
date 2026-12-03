@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, BackHandler, Image, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TextInput, View} from 'react-native';
+import {ActivityIndicator, AppState, BackHandler, Image, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TextInput, View} from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import {cartLines,isShort,money,normalized,paymentLabels,promoError,promoNeedsCheck,statusLabels,totals,validateSale} from './domain.mjs';
 import {createLive} from './data.mjs';
@@ -274,6 +274,13 @@ function Workspace() {
   }
 
   const refresh = ()=>action(async()=>setSnapshot(await adapter.load()));
+  useEffect(()=>{
+    if(!snapshot)return;
+    const listener=AppState.addEventListener('change',state=>{
+      if(state==='active')refresh();
+    });
+    return ()=>listener.remove();
+  },[adapter,Boolean(snapshot)]);
   const dayMonth = snapshot?.commission?.[0];
   const errorNote = error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null;
   if (!snapshot) return <SafeAreaView style={styles.safe}>

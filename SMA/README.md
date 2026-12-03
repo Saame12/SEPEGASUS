@@ -1,37 +1,77 @@
-> Tích hợp v0.8: xem README ở thư mục SE. Bridge dùng chung MySQL; báo giá và xác nhận bill cùng thuật toán của BEW. Quản lý xác nhận Received/Finished tại SMW.
+# SMA — Store Management App
 
-# Pegasus Store Management App
+Ứng dụng Expo / React Native dành cho **nhân viên bán hàng**, dùng chung MySQL
+với BEW (khách hàng) và SMW (quản lý cửa hàng). Điện thoại chỉ gọi bridge SMA;
+không kết nối trực tiếp MySQL. Trang /employee.html là web kiểm thử cũ, không phải SMA.
 
-Vietnamese mobile app for sales employees in Project #003. Based on Project_Report.docx v0.6 (01/12/2026), especially UC-05 to UC-08 and the rules for in-store sales, promotions and personal KPI.
+## Chạy trên điện thoại
 
-## Open in Expo Go
+Yêu cầu Node.js 22.13+, MySQL cấu hình tại BEW/.env, Expo Go tương thích SDK 58.
+Máy tính và điện thoại dùng cùng Wi-Fi.
 
-Use Node.js 22.13+ and Expo Go matching Expo SDK 58. Open PowerShell in this folder:
-
-```powershell
-npm.cmd install
-npm.cmd start
-```
-
-Scan the QR code from a phone on the same Wi-Fi. On an Android emulator with Expo Go, press `a` in the terminal. On a physical iPhone, sign into the same Expo account in Expo CLI and Expo Go. See [Expo Go instructions](https://docs.expo.dev/get-started/start-developing/).
-
-
-## Connect to the shared Project #003 backend
-
-1. Run the `BEW` server with its MySQL database. The default URL on the computer is `http://127.0.0.1:4318`.
-2. Run the app’s bridge in a separate PowerShell window.
+Terminal 1 — backend tại thư mục SE:
 
 ```powershell
-# For a physical phone on the same trusted test network:
-$env:SMA_HOST='0.0.0.0'
-npm.cmd run bridge
+cd SEPEGASUS
+npm run install:services
+npm start
 ```
 
-3. Copy `.env.example` to `.env` and set `EXPO_PUBLIC_SMA_API_URL=http://YOUR_PC_LAN_IP:4320`. For the standard Android emulator, use `http://10.0.2.2:4320`. Restart Expo. Set `SMA_BEW_URL` on the bridge if BEW runs on a different local port.
-4. Sign in with an employee account provisioned for the shared database.
+Terminal 2 — ứng dụng:
 
-The bridge uses BEW’s employee session, assigned store, available inventory, promotions, order history and commission. It sends confirmed counter orders to the existing shared POS endpoint. Approve receipt and finish orders in BEW’s `manager.html`. The standalone JSON-based StoreManagementWebsite needs a separate adapter to see these orders. The current BEW POS endpoint deducts stock atomically at confirmation. It uses the existing store inventory quantity field and has no separate reservation ledger.
+```powershell
+cd SEPEGASUS\SMA
+npm ci
+npm start
+```
 
-Card and bank transfer/QR payments are simulated with a success or failure choice. Cash follows the existing manual confirmation workflow. The app does not ask for card details or document images. Conditional promotions require staff to record that the eligibility was checked in person. The LAN bridge is for local demo use with sample data.
+Quét QR trong terminal bằng Expo Go trên Android hoặc Camera trên iPhone.
+Lần sau chỉ cần chạy npm start ở hai terminal tương ứng.
+SMA tự ưu tiên IP Wi-Fi để gọi cổng 4320. Bridge mặc định lắng nghe
+0.0.0.0:4320; BEW ở 4318 và SMW ở 4317. Cho phép Node.js qua Windows
+Firewall trên mạng riêng nếu điện thoại không kết nối được.
 
-Run `npm.cmd test` for the automated business-logic checks.
+Nếu chọn sai card mạng, tạo SMA/.env từ .env.example và đặt
+EXPO_PUBLIC_SMA_API_URL=http://IP_LAN_MAY_TINH:4320, sau đó chạy lại Expo.
+Không dùng localhost, 127.0.0.1 hay 0.0.0.0 làm URL trên điện thoại.
+Biến EXPO_PUBLIC_ chỉ chứa URL, không chứa thông tin MySQL.
+Nếu giới hạn bridge về máy tính bằng SMA_HOST=127.0.0.1, điện thoại thật
+không truy cập được. Không cần mở BEW hay MySQL ra mạng LAN.
+
+## Android Emulator
+
+Khởi động emulator có Expo Go rồi chạy tại SMA:
+
+```powershell
+npm run android
+```
+
+Lệnh tự dùng http://10.0.2.2:4320. Windows không chạy iOS Simulator;
+dùng iPhone thật với Expo Go.
+
+## Tài khoản và luồng sử dụng
+
+Nếu đã nạp dữ liệu mẫu: staff.q1@pegasus.test, mật khẩu Demo@12345.
+Chỉ nhân viên bán hàng đang hoạt động, có cửa hàng, được đăng nhập SMA.
+Quản lý dùng SMW; khách dùng BEW. Không chạy lại seed trên database có dữ liệu.
+
+- Tra cứu SKU, giá và tồn khả dụng; không có chức năng tự điều chỉnh tồn kho.
+- Tạo giỏ và đơn offline, lấy báo giá từ backend chung, mô phỏng thẻ/QR hoặc tiền mặt.
+- Xem đơn online được gán đúng nhân viên và đơn offline của mình.
+- Xem hồ sơ, KPI và hoa hồng cá nhân. SMW cập nhật Received/Finished.
+- Kéo xuống để cập nhật; dữ liệu cũng tải lại khi quay về app từ nền.
+
+Thử luồng: BEW đặt đơn → SMW tiếp nhận và gán nhân viên → SMA của nhân viên
+được gán hiển thị đơn. Tạo đơn tại quầy trên SMA → SMW xác nhận giao hàng/thu
+tiền và hoàn tất → quay về SMA kiểm tra trạng thái/KPI. Nếu kết nối gián đoạn
+lúc tạo đơn, kiểm tra danh sách đơn trước khi gửi lại.
+
+## Kiểm tra
+
+npm test tại SMA kiểm tra logic và bridge. npm test tại SE kiểm tra liên thông
+trên MySQL tạm riêng. npx expo install --check kiểm tra SDK;
+npx expo export --platform android --platform ios kiểm tra đóng gói.
+Kiểm thử bridge và bundle không thay thế việc chạy trên điện thoại thật.
+
+Tài liệu: [Expo Go](https://docs.expo.dev/get-started/start-developing/),
+[biến môi trường Expo](https://docs.expo.dev/guides/environment-variables/).

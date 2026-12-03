@@ -1,5 +1,7 @@
 # Pegasus — BEW, SMA, SMW dùng chung MySQL
 
+Hướng dẫn cài đặt từng bước: [instruction.md](instruction.md).
+
 Tích hợp theo Project Report v0.8. BEW là backend nghiệp vụ và MySQL dùng chung;
 SMA và SMW sử dụng cùng tài khoản theo vai trò, tồn kho, khuyến mãi và đơn hàng.
 
@@ -25,8 +27,10 @@ với chế độ tích hợp trên cổng 4317.
 | Cổng chọn vai trò | http://127.0.0.1:4318/portal |
 | BEW — Khách hàng | http://127.0.0.1:4318/ |
 | SMW — Quản lý | http://127.0.0.1:4318/smw/ hoặc http://127.0.0.1:4317/ |
-| SMA — Giao diện bán tại quầy trên trình duyệt | http://127.0.0.1:4318/employee.html |
-| Bridge cho SMA Expo | http://127.0.0.1:4320 |
+| SMA — App nhân viên Expo / React Native | Chạy npm start tại SMA và quét QR bằng Expo Go |
+| Bridge SMA | http://IP_LAN_MAY_TINH:4320 (Android Emulator: 10.0.2.2:4320) |
+| WMW — Warehouse Management Web | Dự kiến http://127.0.0.1:4319, chưa có triển khai |
+| BMW — Business Management Web | Dự kiến http://127.0.0.1:4321, chưa có triển khai |
 
 ## Tài khoản và dữ liệu mẫu
 
@@ -72,21 +76,20 @@ khi hết hạn, hãy tạo đơn COD mới để thực hành.
 
 ## SMA trên điện thoại
 
-SMA gốc vẫn là Expo/React Native. Giao diện `/employee.html` là giao diện web dùng
-cùng backend, không thay thế ứng dụng điện thoại.
+SMA là App Expo/React Native cho nhân viên. /sma hướng dẫn mở App;
+/employee.html chỉ là web kiểm thử cũ. Giữ backend chạy bằng npm start tại SE.
+Ở terminal khác:
 
 ```powershell
 cd SMA
-npm install
-# Tạo .env từ .env.example, chọn URL phù hợp
+npm ci
 npm start
 ```
 
-Android Emulator dùng `EXPO_PUBLIC_SMA_API_URL=http://10.0.2.2:4320`. Điện thoại
-thật dùng IP LAN của máy, ví dụ `http://IP_CUA_MAY:4320`; chạy dịch vụ bằng
-`$env:SMA_HOST='0.0.0.0'` trước `npm start` ở thư mục SE. Máy và điện thoại cùng
-mạng thử nghiệm; không nhập localhost của máy tính vào điện thoại. Không chỉnh
-DB_PASSWORD hoặc đưa thông tin MySQL vào ứng dụng SMA.
+SMA tự chọn IP Wi-Fi cho điện thoại. Android Emulator dùng npm run android,
+tự chọn 10.0.2.2:4320. Có thể ghi đè EXPO_PUBLIC_SMA_API_URL trong SMA/.env.
+Bridge mặc định mở 0.0.0.0:4320 cho điện thoại cùng Wi-Fi. Không đưa thông tin
+MySQL vào App. Xem SMA/README.md để chạy và kiểm tra các luồng trên điện thoại.
 
 ## Kiểm thử và giới hạn
 
@@ -99,8 +102,8 @@ hủy COD/trả trước, đổi/trả, cộng dồn/độc quyền khuyến mã
 Giao diện web đã kiểm tra đăng nhập, số liệu, biểu mẫu và báo giá. Chưa xác nhận
 chạy thực tế trên điện thoại/Expo Go.
 
-BMW và IMW hiện chỉ có tệp giữ chỗ trong checkout này. Bài kiểm thử tích hợp cả
-năm phân hệ được bỏ qua; không thể thao tác duyệt kho tổng trên một giao diện IMW
+BMW và WMW chưa có triển khai trong checkout này. Bài kiểm thử tích hợp cả
+năm phân hệ được bỏ qua; không thể thao tác duyệt kho tổng trên một giao diện WMW
 chưa có. SMW vẫn gửi/xem/sửa/hủy yêu cầu Pending qua bảng kho chung.
 
 Đơn cũ thiếu giá vốn snapshot sẽ hiển thị “Chưa đủ giá vốn”, không tự đoán lợi nhuận.
