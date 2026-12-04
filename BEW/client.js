@@ -2,7 +2,7 @@ export const $=(s,root=document)=>root.querySelector(s);
 export const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const money=n=>Number(n||0).toLocaleString('vi-VN')+' ₫';
 export const date=d=>new Date(d).toLocaleString('vi-VN');
-export const status={pending:'Chờ xác nhận',confirmed:'Đã xác nhận',processing:'Đang chuẩn bị',received:'Đã nhận hàng',cancel_pending:'Chờ huỷ',cancelling:'Chờ huỷ',ready:'Sẵn sàng nhận tại cửa hàng',shipping:'Đang giao hàng',completed:'Hoàn tất',cancelled:'Đã hủy',returned:'Đã trả hàng',approved:'Đã duyệt',rejected:'Từ chối',unpaid:'Chưa thanh toán',failed:'Thanh toán thất bại',paid:'Đã thu tiền',refunded:'Đã ghi nhận hoàn tiền'};
+export const status={pending:'Chờ xác nhận',confirmed:'Đã xác nhận',processing:'Đang chuẩn bị',received:'Đang giao hàng',cancel_pending:'Chờ huỷ',cancelling:'Chờ huỷ',ready:'Sẵn sàng nhận tại cửa hàng',shipping:'Đang giao hàng',completed:'Hoàn tất',cancelled:'Đã hủy',returned:'Đã trả hàng',approved:'Đã duyệt',rejected:'Từ chối',unpaid:'Chưa thanh toán',failed:'Thanh toán thất bại',paid:'Đã thu tiền',refunded:'Đã ghi nhận hoàn tiền'};
 export const label=s=>status[s]||s;
 export async function api(url,method='GET',body){const r=await fetch('/api'+url,{method,headers:{'Content-Type':'application/json','X-Session-Scope':['manager','employee'].includes(document.body.dataset.role)?document.body.dataset.role:'customer'},credentials:'same-origin',cache:'no-store',body:body===undefined?undefined:JSON.stringify(body)});const data=await r.json();if(!r.ok){const error=Error(data.error||'Không thể kết nối máy chủ');error.status=r.status;throw error;}return data;}
 export function toast(s){let el=$('#live-toast');if(!el){el=document.createElement('div');el.id='live-toast';el.setAttribute('role','status');document.body.append(el);}el.textContent=s;el.hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.hidden=true,5000);}
@@ -34,7 +34,7 @@ export function customerOrderProgress(order) {
   const stage = {pending:0,confirmed:0,processing:0,ready:0,shipping:0,received:1,completed:2}[order.status] ?? -1;
   return [
     {text:order.status==='pending'?'Chờ xác nhận':'Đã xác nhận',reached:stage>=0,at:history.find(h=>h.status==='confirmed')?.created_at||order.created_at||null},
-    {text:'Đã nhận hàng',reached:stage>=1,at:history.find(h=>h.status==='received')?.created_at||null},
+    {text:'Đang giao hàng',reached:stage>=1,at:history.find(h=>h.status==='received')?.created_at||null},
     {text:'Hoàn tất',reached:stage>=2,at:latest('completed')||null}
   ];
 }

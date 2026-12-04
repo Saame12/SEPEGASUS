@@ -2,9 +2,9 @@
 
 Bản cập nhật theo `Project_Report (1).docx`, baseline v0.8, và yêu cầu bổ sung ngày 03/12/2026. Yêu cầu mới về huỷ đơn và bỏ đổi/trả được ưu tiên so với phần đổi/trả trong báo cáo.
 
-## Chạy thử nhanh trên Windows
+## Cài đặt và chạy trên Windows
 
-Yêu cầu Node.js 22.13+ và MySQL Server 8.0 tại vị trí cài đặt mặc định. Sau khi clone repository, cài dependencies tại thư mục gốc:
+Node.js 22.13+ và MySQL 8 đang chạy. Các lệnh dưới đây chạy từ thư mục gốc chứa BEW, SMW, SMA; nếu đang ở BEW thì bỏ phần --prefix BEW.
 
 ```powershell
 npm.cmd --prefix BEW ci
@@ -12,49 +12,81 @@ npm.cmd --prefix SMW ci
 npm.cmd --prefix SMA ci
 ```
 
-Các tệp `.env`, database cá nhân, `node_modules` và dữ liệu runtime không được lưu trong Git. Dùng các tệp `.env.example` khi cấu hình môi trường riêng.
+Tạo BEW/.env với kết nối MySQL của bạn. Database chính là **pegasus_bew**:
 
-Trong PowerShell, tại thư mục gốc dự án (chứa `BEW`, `SMA` và `SMW`):
-
-```powershell
-./Start-Demo.ps1
+```dotenv
+PORT=4318
+HOST=127.0.0.1
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_USER=root
+DB_PASSWORD=MAT_KHAU_MYSQL_CUA_BAN
+DB_NAME=pegasus_bew
 ```
 
-Script chạy các process ẩn, ghi log tại `.runtime`, dùng instance MySQL riêng ở `127.0.0.1:43306`, dữ liệu ở `../.mysql-demo/data`, schema `v0_store_test_8080`. Không sử dụng MySQL đang chạy trên cổng 3306. Dữ liệu mẫu được giữ qua các lần khởi động; seed không chèn lại vào database đã có dữ liệu.
+Sau đó tạo bảng và nạp dữ liệu mẫu lần đầu:
 
-| Ứng dụng | Địa chỉ mặc định |
+```powershell
+npm.cmd --prefix BEW run db:setup
+npm.cmd --prefix BEW run seed
+.\Start-Services.ps1
+```
+
+Seed đọc đúng BEW/.env, tạo 2 cửa hàng, 8 SKU, 7 tài khoản và 19 đơn trong một transaction. Nếu đã có dữ liệu, lệnh bỏ qua toàn bộ, không ghi đè mật khẩu hoặc đơn hàng. Không dùng seed để reset dữ liệu.
+
+| Ứng dụng | Địa chỉ |
 | --- | --- |
-| SMW | http://127.0.0.1:4319 |
 | BEW | http://127.0.0.1:4318 |
+| SMW | http://127.0.0.1:4317 |
 | SMA bridge | http://127.0.0.1:4320 |
+| MySQL | Theo BEW/.env, mặc định cổng 3306 / pegasus_bew |
 
-SMW demo dùng 4319 vì 4317 có thể đang chạy bản cũ. Chạy SMW riêng bằng `npm.cmd start` vẫn dùng 4317; cần dừng phiên cũ trước khi khởi động lại. Có thể truyền `-SmwPort`, `-BewPort`, `-SmaPort`, `-DatabasePort` cho script demo.
+Start-Services.ps1 tái sử dụng đúng dịch vụ đã chạy, không tự chiếm hoặc đổi cổng BEW 4318. Script không khởi động MySQL riêng, không trỏ sang v0_store_test_8080 và không để lại biến PORT/DB_* trong PowerShell sau khi kết thúc. Start-Demo.ps1 là tên gọi tương thích của cùng script; có thể dùng -Seed để nạp mẫu khi khởi động.
 
-Tất cả tài khoản mẫu dùng mật khẩu **Demo@12345**:
+Dừng các process do script tạo:
+
+```powershell
+.\Stop-Demo.ps1
+```
+
+Các process BEW/SMW có sẵn được tái sử dụng và không bị Stop-Demo.ps1 dừng. Để dừng server tự mở bằng npm start, dùng Ctrl+C tại terminal đã mở server đó. Không chạy thêm một BEW thứ hai trên 4318.
+
+## Tài khoản mẫu
+
+Tất cả tài khoản sau khi seed thành công dùng mật khẩu **Demo@12345**:
 
 | Vai trò | Tài khoản |
 | --- | --- |
 | Quản lý Quận 1 | manager.q1@v0tech.vn |
 | Quản lý Thủ Đức | manager.td@v0tech.vn |
-| Nhân viên SMA Quận 1 | staff.q1@v0tech.vn |
-| Nhân viên SMA Thủ Đức | staff.td@v0tech.vn |
+| Nhân viên Quận 1 A | staff.q1@v0tech.vn |
+| Nhân viên Quận 1 B | staff.q1b@v0tech.vn |
+| Nhân viên Thủ Đức | staff.td@v0tech.vn |
 | Khách hàng | nam@example.com hoặc ha@example.com |
 
-Đây là tài khoản và giá vốn giả lập để kiểm thử; không dùng cho triển khai thực tế. Phiên demo giới hạn loopback. Dừng các process do script tạo:
+Database đã có dữ liệu không tự được bổ sung các tài khoản trên. Để thêm riêng nhân viên mẫu Quận 1 vào database hiện có: tại BEW chạy node scripts/setup-sma-demo.js.
 
-```powershell
-./Stop-Demo.ps1
+## Mở SMA bằng Expo Go
+
+Máy tính và điện thoại dùng chung Wi-Fi cho phép kết nối giữa thiết bị, hoặc kết nối máy tính vào điểm phát sóng điện thoại. Tìm IPv4 Wi-Fi bằng ipconfig và ghi SMA/.env:
+
+```dotenv
+EXPO_PUBLIC_SMA_API_URL=http://IP_WIFI_MAY_TINH:4320
 ```
 
-## Mở SMA bằng Expo
+Tại thư mục gốc, trước khi chạy dịch vụ:
 
 ```powershell
+$env:SMA_HOST='0.0.0.0'
+.\Start-Services.ps1
 cd SMA
-$env:EXPO_PUBLIC_SMA_API_URL='http://10.0.2.2:4320'
-npm.cmd start
+$env:REACT_NATIVE_PACKAGER_HOSTNAME='IP_WIFI_MAY_TINH'
+npm.cmd start -- --clear --lan --port 8081
 ```
 
-Địa chỉ trên dùng cho Android emulator. Với điện thoại thật, đặt URL thành IP LAN của máy, chạy bridge với `SMA_HOST=0.0.0.0`, và dùng cùng mạng Wi-Fi. Mặc định bridge chỉ lắng nghe loopback. Không nhập thông tin thẻ thật; thanh toán điện tử là mô phỏng.
+Thay IP_WIFI_MAY_TINH bằng IP thực tế. Expo Go mở địa chỉ exp://IP_WIFI_MAY_TINH:8081 hoặc quét QR mới. API 4320 khác với cổng Expo 8081/8082. Khi đổi mạng, cập nhật IP trong SMA/.env và khởi động lại Expo; kiểm tra bridge vẫn lắng nghe mạng mới. Nếu bridge đã chạy ở localhost, dừng phiên bridge đó rồi chạy lại với SMA_HOST=0.0.0.0.
+
+Các file .env, node_modules và dữ liệu runtime không được lưu trong Git. Thanh toán/giá vốn mẫu dùng để thực hành đồ án.
 
 ## Luồng huỷ hiện hành
 
